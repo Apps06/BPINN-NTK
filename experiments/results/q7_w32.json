@@ -1,0 +1,60 @@
+{
+  "config": {
+    "modes": [
+      4,
+      8,
+      16
+    ],
+    "n_int": 240,
+    "width": 32,
+    "steps": 4000,
+    "seed": 3,
+    "workers": 5,
+    "out": "q7_w32.json"
+  },
+  "runtime_s": 50.46515202522278,
+  "rows": [
+    {
+      "mode": 4,
+      "n_int": 240,
+      "width": 32,
+      "n_params": 1153,
+      "signal_rms": 0.006312876965770419,
+      "fit_max_err": 0.0003914551528260294,
+      "fit_over_signal": 0.06200899446457951,
+      "rank_1e8": 22,
+      "rank_1e4": 15,
+      "participation_ratio": 6.072734368492722,
+      "decay_per_index": 0.5499536040707647,
+      "tau": 103.27813324150674
+    },
+    {
+      "mode": 8,
+      "n_int": 240,
+      "width": 32,
+      "n_params": 1153,
+      "signal_rms": 0.0015782192414426047,
+      "fit_max_err": 0.0004370381841907211,
+      "fit_over_signal": 0.276918550170024,
+      "rank_1e8": 31,
+      "rank_1e4": 20,
+      "participation_ratio": 8.172970768606666,
+      "decay_per_index": 0.7274959474434259,
+      "tau": 108.46901324375631
+    },
+    {
+      "mode": 16,
+      "n_int": 240,
+      "width": 32,
+      "n_params": 1153,
+      "signal_rms": 0.00039455481036065117,
+      "fit_max_err": 0.003480296225253364,
+      "fit_over_signal": 8.82081813188927,
+      "rank_1e8": 46,
+      "rank_1e4": 31,
+      "participation_ratio": 9.699498305514254,
+      "decay_per_index": 0.8205720622998389,
+      "tau": 112.31600188173289
+    }
+  ]
+}
