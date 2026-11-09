@@ -3,8 +3,8 @@
     "quick": false,
     "steps": 2500,
     "n_int": 120,
-    "datasets": 20,
-    "workers": 21,
+    "datasets": 30,
+    "workers": 16,
     "priors": [
       0.01,
       0.03,
@@ -29,12 +29,7 @@
       0.1,
       1.0
     ],
-    "skip": [
-      "a",
-      "b",
-      "c",
-      "d"
-    ],
+    "skip": [],
     "out": "study_results.json"
   },
   "signal_rms": 0.09016694585600644,
@@ -352,7 +347,6 @@
       }
     }
   ],
-  "runtime_s": 79.99166631698608,
   "part_e": [
     {
       "alpha": 0.0001,
@@ -393,6 +387,51 @@
       "median_chi2_per_dof": 73.02687316853414,
       "frac_above_10": 0.98,
       "map_chi2_per_dof": 0.07930763051759207
+    }
+  ],
+  "runtime_s": 183.55917382240295,
+  "provenance": [
+    {
+      "config": {
+        "quick": false,
+        "steps": 2500,
+        "n_int": 120,
+        "datasets": 30,
+        "workers": 16,
+        "priors": [
+          0.01,
+          0.03,
+          0.1,
+          0.3,
+          1.0
+        ],
+        "widths": [
+          16,
+          32
+        ],
+        "calib_priors": [
+          0.05,
+          0.2,
+          0.5
+        ],
+        "sigma_y": 0.01,
+        "alphas": [
+          0.0001,
+          0.001,
+          0.01,
+          0.1,
+          1.0
+        ],
+        "skip": [],
+        "out": "study_results.json"
+      },
+      "parts": [
+        "part_a",
+        "part_b",
+        "part_c",
+        "part_d",
+        "part_e"
+      ]
     }
   ]
 }

@@ -111,5 +111,49 @@
       }
     }
   ],
-  "runtime_s": 201.48257994651794
+  "runtime_s": 76.54709887504578,
+  "provenance": [
+    {
+      "config": {
+        "quick": false,
+        "steps": 2500,
+        "n_int": 120,
+        "datasets": 20,
+        "workers": 21,
+        "priors": [
+          0.01,
+          0.03,
+          0.1,
+          0.3,
+          1.0
+        ],
+        "widths": [
+          16,
+          32
+        ],
+        "calib_priors": [
+          0.05,
+          0.2
+        ],
+        "sigma_y": 0.001,
+        "alphas": [
+          0.0001,
+          0.001,
+          0.01,
+          0.1,
+          1.0
+        ],
+        "skip": [
+          "a",
+          "b",
+          "c",
+          "e"
+        ],
+        "out": "study_results_sigmay001.json"
+      },
+      "parts": [
+        "part_d"
+      ]
+    }
+  ]
 }

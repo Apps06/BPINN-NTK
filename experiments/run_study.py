@@ -375,9 +375,21 @@ def main():
             prev = json.loads(path.read_text())
         except json.JSONDecodeError:
             prev = {}
+
+    run_parts = [k for k in ("part_a", "part_b", "part_c", "part_d", "part_e")
+                 if k in results]
+    provenance = list(prev.get("provenance", []))
+    provenance.append({"config": vars(a), "parts": run_parts})
+
     prev.update(results)
+    # `config` describes the *latest* invocation. When --skip merges new parts
+    # into an existing file, the earlier parts came from an earlier config;
+    # `provenance` is the record of which invocation produced which part.
+    prev["config"] = vars(a)
+    prev["provenance"] = provenance
     path.write_text(json.dumps(prev, indent=2))
-    print(f"\nsaved -> {path}   ({results['runtime_s']:.0f}s)", flush=True)
+    print(f"\nsaved -> {path}   ({results['runtime_s']:.0f}s)  "
+          f"parts={run_parts}", flush=True)
 
 
 if __name__ == "__main__":
