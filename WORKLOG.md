@@ -12,6 +12,7 @@ Three documents, deliberately separate:
 
 | File | Role | Mutability |
 |---|---|---|
+| `ROADMAP.md` | One consolidated findings table, the six-step argument, priority order | Rewritten when the argument changes |
 | `WORKLOG.md` (this) | Process: dated entries, decisions, open questions | Append-only; §1–§3 edited in place |
 | `NOTES.md` | Stable theory, proofs, measured tables, paper framing | Rewritten when understanding changes |
 | `README.md` | How to run it | Rarely |
@@ -74,10 +75,10 @@ but it is data-dependent and therefore not a prior.
 
 | | |
 |---|---|
-| Paper claim | formed |
+| Paper claim | formed, and mapped in `ROADMAP.md` |
 | Supporting evidence | strong on one PDE, one architecture family |
-| Generalisation | untested (seeds, parameterisation, architecture) |
-| Method/correction | not attempted |
+| Generalisation | untested (seeds, parameterisation, architecture, 2D) |
+| Method/correction | attempted: second order fixes covariance, not the posterior; Gaussian function-space priors are ruled out |
 | GW application | not attempted, not needed yet |
 | Venue target | AISTATS/UAI or SIAM/ASA JUQ; workshop as fallback |
 
@@ -129,6 +130,7 @@ Edited in place. `SUPPORTED` = measured and reproducible here.
 | D009 | 2026-11-05 | Frame the second-order term as fixing the *push-forward*, not the *posterior* | C8b: the PPC is invariant to expansion order |
 | D010 | 2026-11-05 | Replace "effective dimension ≈ 13 always" with "set by task complexity, independent of parameter count" | C17: rank grows 16→48 with spatial frequency, flat in width at fixed task |
 | D011 | 2026-11-05 | Stop searching for a quadratic function-space prior; the fix must be non-Gaussian or architectural | C18/C19: every first-order function-space penalty has zero energy in `null(J_res)` |
+| D012 | 2026-11-09 | `run_study.py` writes a `provenance` list; `config` is the latest invocation only | the old `prev.update(results)` let a file advertise a config that did not produce its data |
 
 ---
 
@@ -178,6 +180,13 @@ weaken to anecdote. Run 5 seeds × 2 optimisers (Adam, LBFGS) at one config.
 **Q4 — Does it survive a second architecture?**
 Minimum: one non-tanh activation (softplus or sin) and one 2D problem.
 A Fourier-feature net would be the interesting stress test.
+
+**Q11 — Does the complexity law hold in 2D?** *(new)*
+Q7 varies only the spatial frequency in 1D. In 2D the residual Jacobian has
+more room to grow, and the linearised-PDE argument (C18) still applies but the
+null-space dimension scales with `n_int` rather than the field. Test a 2D
+Poisson problem with a separable manufactured solution, and check whether rank
+tracks the number of active modes rather than the number of collocation points.
 
 **Q5 — The operator blocks are derived but unmeasured.**
 `K_f,Pf = JΣ(PJ)ᵀ`, `K_Pf,Pf = (PJ)Σ(PJ)ᵀ`. Never computed. Cheap to add, and
@@ -629,7 +638,7 @@ not a valid prior):*
 λ        sd/baseline   PPC χ²/dof   frac>10   null_share
 0           1.000        108.9       0.98       0.99
 10          0.326          5.34      0.12       0.53
-100         0.147          3.88      0.09       0.01
+100         0.147          3.88      0.09       0.013
 1000        0.102          3.41      0.09       0.00
 ```
 
@@ -672,12 +681,93 @@ quadratic function-space penalty is ruled out by C18.
 
 ---
 
+### E010 — 2026-11-09 — Reproducibility audit: results exact, metadata was not
+
+**Goal.** Establish that every recorded number can be regenerated from a clean
+checkout, before building anything on top of them.
+
+**Ran.** `python experiments/reproduce_all.py`, which snapshots
+`results/*.json` into `results/baseline/`, executes every documented command,
+tees logs, and diffs every numeric JSON leaf. Environment: Python 3.13.6,
+torch 2.8.0+cpu, numpy 2.2.6, matplotlib 3.10.6, float64, CPU only,
+Windows 11, Intel Ultra 7 155H / 32 GB. Then
+`python experiments/compare_results.py`.
+
+**Result.** [measured]
+
+```
+command          exit   wall
+quick              0     46.6s
+full               0    204.2s
+sigma_y=0.001      0     75.6s
+second_order       0     79.0s
+diag_rank          0     18.4s
+q7 (k sweep)       0     17.2s
+q7 (w32)           0     19.5s
+q7 (w64)           0     42.2s
+q8                 0    100.4s
+figures            0      4.8s
+verify             0      0.1s
+```
+
+Expected outputs, relative leaf difference against the pre-audit snapshot:
+
+```
+study_results.json               0.00e+00   255 leaves
+study_results_sigmay001.json     0.00e+00    60 leaves
+second_order_results.json        0.00e+00   255 leaves
+diag_rank.json                   0.00e+00   130 leaves
+q7_complexity.json               0.00e+00    70 leaves
+q7_w32.json                      0.00e+00    44 leaves
+q7_w64.json                      0.00e+00    31 leaves
+q8_function_prior.json           0.00e+00   130 leaves
+```
+
+`verify_worklog.py`: **68/68** checks. Figures: all 5 regenerated.
+
+**Interpretation.** [measured]
+
+- Every scientific number reproduces **bit-for-bit**, not merely within
+  tolerance. The 1D Poisson study is deterministic on this stack.
+- Two `DIFF` flags in the first pass were metadata only:
+  `config.datasets 20→30`, `config.workers 21→16`, and an extra
+  `config.out` key. No result leaf moved.
+- **Bug found and fixed.** `run_study.py` merged `--skip` runs into existing
+  files with `prev.update(results)`, which overwrote `config`. A file could
+  therefore advertise the config of the last partial run while holding data
+  from an earlier full run. It now writes a `provenance` list recording which
+  invocation produced which parts, and keeps `config` as the latest invocation.
+  Verified by regenerating `study_results.json` (a clean full run) and
+  `study_results_sigmay001.json` (merged `part_d` only): both still match the
+  baseline exactly and now carry correct provenance.
+- Timing is the only thing that moved materially (full sweep 184–204 s here vs
+  428 s recorded). That is machine load, not results.
+- `study_results_sigmay01.json` is an exact duplicate of the current
+  `study_results.json`, left over from an earlier run. It is stale, is not
+  regenerated by any documented command, and is excluded from the audit's
+  expected-output list. Do not use it.
+
+**Decision.** D012.
+
+**Next.** Re-run `reproduce_all.py` + `compare_results.py` after any change
+that touches `core.py`, a training loop, or a saved result. The audit is now
+the gate, not a one-off.
+
+---
+
 ## 6. Artefact index
 
 | Path | Contents |
 |---|---|
 | `NOTES.md` | Theory, proof, measured tables, framing, reviewer objections, writing checklist |
+| `ROADMAP.md` | Consolidated findings table, six-step argument, falsifiers, priority order |
 | `README.md` | Reproduction instructions |
+| `experiments/reproduce_all.py` | Full audit: snapshot, run every script, diff every numeric JSON leaf |
+| `experiments/compare_results.py` | Expected-output diff with an mtime guard (a stale file cannot pass by matching itself) |
+| `experiments/results/baseline/` | Pre-audit snapshot used as the reference for the diff |
+| `experiments/results/repro_logs/` | Per-command stdout from the audit |
+| `experiments/results/repro_summary.json` | Audit summary: exit codes, timings, leaf-by-leaf diff |
+| `experiments/results/compare_report.json` | Clean expected-output diff |
 | `experiments/core.py` | MLP, PINN trainer, GGN/Laplace, Jacobians, nonlinear sampling, `τ` |
 | `experiments/run_study.py` | Parts A–E, CLI-configurable |
 | `experiments/make_figures.py` | `fig1`–`fig4` from JSON |
@@ -686,9 +776,10 @@ quadratic function-space penalty is ruled out by C18.
 | `experiments/diag_rank.py` | Jacobian spectrum: decay rate, participation ratio, tolerance sensitivity |
 | `experiments/q7_complexity.py` | Q7: effective dimension vs spatial frequency of the field |
 | `experiments/q8_function_prior.py` | Q8: H¹ prior (no effect), null-space overlap, oracle positive control |
-| `experiments/verify_worklog.py` | Cross-checks every number quoted here against the JSON (48/48 pass) |
-| `experiments/results/study_results.json` | A, B, C, D(`σ_y=0.01`), E |
+| `experiments/verify_worklog.py` | Cross-checks every number quoted here against the JSON (68/68 pass) |
+| `experiments/results/study_results.json` | A, B, C, D(`σ_y=0.01`), E; `provenance` records the invocation |
 | `experiments/results/study_results_sigmay001.json` | D at `σ_y=0.001` |
+| `experiments/results/study_results_sigmay01.json` | **stale duplicate** of the current full run; not regenerated, do not use |
 | `experiments/results/second_order_results.json` | Q1a–Q1d |
 | `experiments/results/diag_rank.json` | Spectrum records: init, two trained seeds, output Jacobian |
 | `experiments/results/q7_complexity.json` | `k`=1/2/4/8/16 at width 16 |

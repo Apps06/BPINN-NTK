@@ -405,9 +405,11 @@ The interesting object is **not** the geometry gap `JΣJᵀ ≠ JJᵀ`. It is:
 3. the linearised predictive covariance hides this by construction, and can
    *appear* approximately calibrated while being the wrong object.
 
-That is a statement about **prior misspecification in function space**, and it
-points at the actual fix: specify the prior in function space (FSP-Laplace
-style) rather than in weight space.
+That is a statement about **prior misspecification in function space**. The
+obvious fix — specify the prior in function space, FSP-Laplace style — is
+tested in §3.13 and does *not* work: a Gaussian function-space prior is a
+quadratic form built from first derivatives, and the null directions have
+none. The obstruction is structural, not a matter of choosing a better kernel.
 
 
 
@@ -478,10 +480,108 @@ order   cov50  cov80  cov95  width95
 
 The first-order predictive is well calibrated. The second-order one is the
 better approximation to the true push-forward, and it is grossly
-over-conservative (width 1.29 against a signal of 0.09). The first-order term
-is right by *cancellation*: its expansion error offsets the prior's
-over-dispersion. This is the most quotable result in the project and the one
-most likely to be misread — state it carefully.
+over-conservative (width 1.29 against a signal of 0.09). §3.13 shows why the
+word "cancellation" is too weak: the first-order covariance is *invariant* to
+the null-space part of the prior, which is where the prior is wrong. Its
+calibration is immunity, not compensation.
+
+### 3.12 Effective dimension is set by task complexity
+
+The parabola cannot distinguish "the data constrain ~13 directions" from "the
+data constrain ~13 directions because the field is simple". Sweeping the
+spatial frequency of a unit-source-RMS field,
+
+```
+-u'' = sqrt(2) sin(k pi x),    u = sqrt(2) sin(k pi x) / (k pi)^2,
+```
+
+gives (`experiments/q7_complexity.py`):
+
+```
+k    width  steps  fit/signal   rank@1e-8/params   PR     decay   tau
+1     16     2500     0.005        16/321         4.26   0.300   62.4
+2     16     2500     0.030        17/321         4.41   0.369   69.4
+4     16     2500     0.087        22/321         5.82   0.542   72.9
+4     32     4000     0.062        22/1153        6.07   0.550  103.3
+8     64     8000     0.105        29/4353        8.74   0.731  167.5
+16    64     8000     0.336        48/4353       12.43   0.861  180.0
+```
+
+Two statements survive:
+
+1. **Complexity controls dimension.** Rank 16 → 48 and PR 4.3 → 12.4 as
+   `k` goes 1 → 16. "Order ten" is a property of the field, not of PINNs.
+2. **Parameter count does not.** At fixed `k = 4`, rank is 22 at both width 16
+   (321 parameters) and width 32 (1153 parameters).
+
+Caveat: `k = 8` and `k = 16` are not fully fit (10% and 34% of signal), so 48
+is a lower bound. Do not quote the large-`k` numbers as asymptotic.
+
+### 3.13 No Gaussian function-space prior can reach the null space
+
+Q1 located the failure in `null(J_res)`, so the natural fix is a prior that
+penalises *function-space* roughness. It fails, for a structural reason.
+
+The linearised PDE determines `δu` from `δu''` and the boundary values. Hence
+`rowspace(J_u) ⊆ rowspace(J_res)`, and every first-order function observable
+vanishes on `null(J_res)`. Measured fraction of a Sobolev penalty's energy
+inside the null space (`experiments/q8_function_prior.py`):
+
+```
+field   rank(J_res)   ||D P_null||^2 / ||D||^2
+u           13              1.7e-22
+u'          13              1.7e-19
+u''         13              1.6e-16
+```
+
+A Gaussian prior has precision `D^T D`, so it is exactly zero there. Adding an
+H^1 penalty `lambda ||u'||^2` therefore changes nothing:
+
+```
+lambda    fit        PPC chi2/dof   tr(Sigma)
+0        7.6e-04       108.9        12.5742
+1        6.9e-04       109.4        12.5738
+10       7.3e-03       118.5        12.5720
+100      4.9e-02       184.6        12.5697
+1000     1.1e-01       334.7        12.5654
+```
+
+The trace of the posterior covariance moves by one part in 1400 across four
+decades of `lambda`; the PPC gets *worse* because large `lambda` damages the
+fit.
+
+**Positive control.** An *oracle* prior that penalises `null(J_res)` directly
+(computed at the MAP, so not a usable prior) does move everything:
+
+```
+lambda   sd/baseline   PPC chi2/dof   null_share
+0          1.000         108.9          0.99
+10         0.326           5.34         0.53
+100        0.147           3.88         0.013
+1000       0.102           3.41         0.00
+```
+
+So the null space is indeed where the mass is. The oracle does not reach
+`chi2/dof = 1` because a Gaussian *posterior* still has nonlinear residuals
+at `alpha = 1`: it fixes the prior, not the push-forward.
+
+**The sharpest consequence.** Calibration under the oracle prior
+(`sigma_y = 0.001`, 12 datasets):
+
+```
+lambda   order   cov50  cov80  cov95   width95
+0        1st     0.514  0.813  0.939   0.0042
+0        2nd     1.000  1.000  1.000   1.2827
+100      1st     0.516  0.813  0.937   0.0042
+100      2nd     0.992  1.000  1.000   0.1312
+```
+
+The first-order width and coverage are **unchanged** when the null-space prior
+is switched on. The tangent covariance is mathematically blind to
+`null(J_res)`. Its apparent calibration is therefore not cancellation against
+over-dispersion; it is *immunity* to the prior's main defect. The second-order
+width, which does see the null space, shrinks 10× and remains over-conservative
+(0.13 against a signal of 0.09).
 
 ## 4. Framing that survives review
 
@@ -493,15 +593,16 @@ three things" paper and it is not a "better calibrated posteriors" paper.
 The claim that the experiments actually support:
 
 > **A Bayesian PINN whose posterior is approximated in weight space has an
-> effective parameter dimension of order ten, independent of network width and
-> of the number of collocation points. The remaining directions respond to the
-> data only at second order, so the tangent (NTK) Gaussian assigns them zero
-> variance and is 18–500x overconfident. The validity radius is
-> `alpha* = kappa^-2` with `tau(alpha) = kappa*sqrt(alpha)`. A second-order
-> push-forward recovers the correct covariance, but the first-order Gaussian is
-> better calibrated — by cancellation against an over-dispersed prior. A
-> residual posterior predictive check, which needs no ground truth, exposes the
-> underlying failure.**
+> effective parameter dimension set by the complexity of the field, not by the
+> parameter count. The data constrain only that low-dimensional row space; the
+> remaining directions change the function only at second order, so the tangent
+> (NTK) Gaussian assigns them zero variance and is 18–500x overconfident. The
+> validity radius is `alpha* = kappa^-2` with `tau(alpha) = kappa*sqrt(alpha)`.
+> Second-order propagation fixes the covariance but not the posterior. No
+> Gaussian function-space prior can repair the prior, because every first-order
+> function-space operator has zero energy in the residual null space. The
+> first-order predictive appears calibrated only because it is blind to that
+> null space.**
 
 Supporting evidence, all measured:
 
@@ -514,7 +615,12 @@ Supporting evidence, all measured:
 | the Gaussian posterior violates the PDE | 98% of draws at `chi2/dof > 10` vs predicted ≤0.19 (§3.8) |
 | second order fixes covariance, not the PPC | cov error 1.00 → 0.24; same draws (§3.11) |
 | the posterior is sloppy | spectrum decays 0.21/index; PR 3.3–3.8; ~13 of 321 at 1e-8, stable across width and `n_int` (§3.11) |
-| the first-order predictive is calibrated and the second-order one is not | 0.489/0.800/0.930 vs 1.000/1.000/1.000 (§3.11) |
+| effective dimension is complexity-controlled | rank 16→48, PR 4.3→12.4 for `k`=1→16; flat in width at fixed `k` (§3.12) |
+| first-order function operators vanish on the null space | energy `1.7e-22` / `1.7e-19` / `1.6e-16` for `u`/`u'`/`u''` (§3.13) |
+| a Gaussian function-space prior cannot fix the PPC | H¹ prior λ≤1000 leaves PPC at 109–335; `tr(Σ)` moves 1 part in 1400 (§3.13) |
+| the null space is where the mass is | oracle null prior: PPC 109→3.4, 2nd-order width 1.28→0.13 (§3.13) |
+| the first-order covariance is blind to the null space | width 0.0042 and cov95 0.939 unchanged by the oracle prior (§3.13) |
+
 
 What is **not** supported and must be cut from any draft:
 
@@ -531,10 +637,11 @@ Remaining kill criteria:
 2. The `sqrt(alpha)` law must hold under NTK parameterisation (width-scaled
    prior) before "for PINNs" is written. Currently `sigma_prior` is fixed
    across widths, which flatters the result.
-3. Without a correction, this is a critique paper. A second-order push-forward
-   (including `1/2 delta^T H_f delta`) is the obvious candidate; if it does not
-   restore both the PPC and coverage, the paper is a diagnostic note, not a
-   methods paper.
+3. The paper is currently "diagnose + rule out the obvious fix". Q1 showed
+   second order does not restore the PPC; §3.13 shows a Gaussian function-space
+   prior cannot either. A methods claim needs a *valid* prior that reaches
+   `null(J_res)` (Q9), or the paper must be framed as a diagnostic/impossibility
+   result. That framing is defensible; a methods framing is not yet earned.
 
 
 ---
