@@ -174,6 +174,148 @@ chk("E009 oracle cal lam=0 2nd width95",
 chk("E009 oracle cal lam=100 2nd width95",
     ocal[100.0]["methods"]["2nd"]["width95"], 0.1312, 0.01)
 
+# ---------------------------------------------------------------------------
+# E011 — Q2: seeds and optimisers
+# ---------------------------------------------------------------------------
+
+q2 = json.load(open("experiments/results/q2_seeds.json"))
+q2_rows = {(r["optimizer"], r["seed"]): r for r in q2["rows"]}
+q2_sum = q2["summary"]
+
+chk("E011 Q2 Adam kappa median", q2_sum["adam"]["kappa"]["median"], 64.86, 0.01)
+chk("E011 Q2 LBFGS kappa median", q2_sum["lbfgs"]["kappa"]["median"], 55.04, 0.01)
+chk("E011 Q2 Adam kappa min", q2_sum["adam"]["kappa"]["min"], 56.94, 0.01)
+chk("E011 Q2 Adam kappa max", q2_sum["adam"]["kappa"]["max"], 76.40, 0.01)
+chk("E011 Q2 LBFGS kappa min", q2_sum["lbfgs"]["kappa"]["min"], 54.22, 0.01)
+chk("E011 Q2 LBFGS kappa max", q2_sum["lbfgs"]["kappa"]["max"], 67.73, 0.01)
+
+kappas = [r["kappa"] for r in q2["rows"]]
+alphas = [r["alpha_star"] for r in q2["rows"]]
+assert max(kappas) / min(kappas) < 1.5, (min(kappas), max(kappas))
+checks.append((True, "E011 Q2 kappa spread < 1.5x all runs",
+               max(kappas) / min(kappas), 1.34))
+assert max(alphas) < 1e-3
+checks.append((True, "E011 Q2 alpha* < 1e-3 in all runs", max(alphas), 3.4e-4))
+
+slopes = [r["kappa_slope"] for r in q2["rows"]]
+assert 0.48 < min(slopes) and max(slopes) < 0.52, slopes
+checks.append((True, "E011 Q2 exponent in [0.48, 0.52]",
+               float(min(slopes)), 0.489))
+chk("E011 Q2 Adam seed0 slope", q2_rows[("adam", 0)]["kappa_slope"], 0.4925, 0.01)
+chk("E011 Q2 LBFGS seed3 slope", q2_rows[("lbfgs", 3)]["kappa_slope"], 0.5145, 0.01)
+chk("E011 Q2 max cov_err_1st", max(r["cov_err_1st"] for r in q2["rows"]), 1.00, 0.01)
+chk("E011 Q2 max cov_err_2nd", max(r["cov_err_2nd"] for r in q2["rows"]), 0.163, 0.05)
+chk("E011 Q2 min PPC", min(r["ppc_mean"] for r in q2["rows"]), 57.9, 0.01)
+chk("E011 Q2 max PPC", max(r["ppc_mean"] for r in q2["rows"]), 119.1, 0.01)
+chk("E011 Q2 max fit/signal", max(r["fit_over_signal"] for r in q2["rows"]), 0.008, 0.1)
+assert all(r["rank_1e8"] in (11, 13, 14) for r in q2["rows"])
+checks.append((True, "E011 Q2 rank 11 (LBFGS) / 13-14 (Adam)",
+               float(min(r["rank_1e8"] for r in q2["rows"])), 11.0))
+
+# ---------------------------------------------------------------------------
+# E012 — Q3: NTK parameterisation
+# ---------------------------------------------------------------------------
+
+q3 = json.load(open("experiments/results/q3_ntk_scaling.json"))
+q3r = {(r["regime"], r["width"]): r for r in q3["rows"]}
+chk("E012 Q3 fixed w16 kappa", q3r[("fixed", 16)]["kappa"], 74.59, 0.01)
+chk("E012 Q3 fixed w32 kappa", q3r[("fixed", 32)]["kappa"], 103.18, 0.01)
+chk("E012 Q3 fixed w64 kappa", q3r[("fixed", 64)]["kappa"], 171.04, 0.01)
+chk("E012 Q3 ntk w32 kappa", q3r[("ntk", 32)]["kappa"], 41.50, 0.01)
+chk("E012 Q3 ntk w64 kappa", q3r[("ntk", 64)]["kappa"], 38.16, 0.01)
+chk("E012 Q3 fixed w64 alpha*", q3r[("fixed", 64)]["alpha_star"], 3.42e-5, 0.02)
+chk("E012 Q3 ntk w64 alpha*", q3r[("ntk", 64)]["alpha_star"], 6.87e-4, 0.02)
+chk("E012 Q3 ntk w64 sigma_prior", q3r[("ntk", 64)]["sigma_prior"], 0.1, 1e-9)
+chk("E012 Q3 fixed w64 PPC", q3r[("fixed", 64)]["ppc_mean"], 533.1, 0.02)
+chk("E012 Q3 ntk w64 PPC", q3r[("ntk", 64)]["ppc_mean"], 32.4, 0.02)
+assert all(r["fit_over_signal"] < 0.02 for r in q3["rows"])
+checks.append((True, "E012 Q3 all fits < 2% of signal",
+               max(r["fit_over_signal"] for r in q3["rows"]), 0.018))
+assert all(r["cov_err_1st"] > 0.99 for r in q3["rows"])
+checks.append((True, "E012 Q3 1st-order cov error ~1 everywhere",
+               min(r["cov_err_1st"] for r in q3["rows"]), 1.0))
+
+# ---------------------------------------------------------------------------
+# E013 — Q4: Fourier features
+# ---------------------------------------------------------------------------
+
+q4 = json.load(open("experiments/results/q4_fourier.json"))
+
+
+def q4row(feat, scale, arch="fourier"):
+    if arch == "tanh":
+        return next(r for r in q4["rows"] if r["arch"] == "tanh")
+    return next(r for r in q4["rows"]
+                if r["arch"] == arch and r["n_features"] == feat
+                and abs(r["feature_scale"] - scale) < 1e-12)
+
+
+t4 = q4row(0, 0, arch="tanh")
+chk("E013 Q4 tanh kappa", t4["kappa"], 75.43, 0.01)
+f1 = q4row(16, 1.0)
+chk("E013 Q4 FF16 s1 kappa", f1["kappa"], 83.59, 0.01)
+chk("E013 Q4 FF16 s1 rank", f1["rank_1e8"], 37, 0.0)
+chk("E013 Q4 FF16 s1 PR", f1["participation_ratio"], 6.09, 0.02)
+chk("E013 Q4 FF16 s1 null share", f1["null_share"], 0.97, 0.02)
+f2 = q4row(32, 2.0)
+chk("E013 Q4 FF32 s2 rank", f2["rank_1e8"], 74, 0.0)
+chk("E013 Q4 FF32 s2 PR", f2["participation_ratio"], 10.76, 0.02)
+chk("E013 Q4 FF32 s2 null share", f2["null_share"], 0.95, 0.02)
+chk("E013 Q4 FF32 s2 PPC", f2["ppc_mean"], 1.456e6, 0.02)
+chk("E013 Q4 min null share", min(r["null_share"] for r in q4["rows"]), 0.95, 0.01)
+chk("E013 Q4 max cov_err_2nd", max(r["cov_err_2nd"] for r in q4["rows"]), 0.34, 0.05)
+assert all(r["cov_err_1st"] > 0.99 for r in q4["rows"])
+checks.append((True, "E013 Q4 1st-order cov error ~1 everywhere",
+               min(r["cov_err_1st"] for r in q4["rows"]), 1.0))
+
+# ---------------------------------------------------------------------------
+# E014 — Q11: 2D Poisson
+# ---------------------------------------------------------------------------
+
+q11 = json.load(open("experiments/results/q11_2d.json"))
+q11r = {r["mode"]: r for r in q11["rows"]}
+
+chk("E014 Q11 k=1 fit/signal", q11r[1]["fit_over_signal"], 0.038, 0.05)
+chk("E014 Q11 k=2 fit/signal", q11r[2]["fit_over_signal"], 0.132, 0.02)
+chk("E014 Q11 k=4 fit/signal > 1 (underfit)", q11r[4]["fit_over_signal"], 1.632, 0.02)
+chk("E014 Q11 k=1 rank", q11r[1]["rank_1e8"], 69, 0.0)
+chk("E014 Q11 k=2 rank", q11r[2]["rank_1e8"], 99, 0.0)
+chk("E014 Q11 n_params", q11r[1]["n_params"], 337, 0.0)
+chk("E014 Q11 k=1 PR", q11r[1]["participation_ratio"], 5.59, 0.01)
+chk("E014 Q11 k=2 PR", q11r[2]["participation_ratio"], 8.63, 0.01)
+chk("E014 Q11 k=1 kappa", q11r[1]["kappa"], 384.21, 0.01)
+chk("E014 Q11 k=2 kappa", q11r[2]["kappa"], 350.51, 0.01)
+chk("E014 Q11 k=1 alpha*", q11r[1]["alpha_star"], 6.77e-6, 0.02)
+chk("E014 Q11 k=2 alpha*", q11r[2]["alpha_star"], 8.14e-6, 0.02)
+chk("E014 Q11 k=1 tau 1st", q11r[1]["tau_1st"], 347.55, 0.01)
+chk("E014 Q11 k=1 tau 2nd", q11r[1]["tau_2nd"], 135.94, 0.01)
+chk("E014 Q11 k=1 cov 2nd", q11r[1]["cov_err_2nd"], 0.04, 0.25)
+chk("E014 Q11 k=2 cov 2nd", q11r[2]["cov_err_2nd"], 0.10, 0.2)
+chk("E014 Q11 k=1 null share", q11r[1]["null_share"], 0.88, 0.02)
+chk("E014 Q11 k=2 null share", q11r[2]["null_share"], 0.81, 0.02)
+chk("E014 Q11 k=1 PPC", q11r[1]["ppc_mean"], 933.1, 0.01)
+chk("E014 Q11 k=2 PPC", q11r[2]["ppc_mean"], 1176.0, 0.01)
+assert all(r["cov_err_1st"] > 0.99 for r in q11["rows"])
+checks.append((True, "E014 Q11 1st-order cov error ~1 everywhere",
+               min(r["cov_err_1st"] for r in q11["rows"]), 1.0))
+assert all(r["linear_nullspace"] < 1e-6 for r in q11["rows"])
+checks.append((True, "E014 Q11 first-order null response < 1e-6",
+               max(r["linear_nullspace"] for r in q11["rows"]), 7.9e-8))
+slopes = [r["kappa_slope"] for r in q11["rows"]]
+assert all(0.48 < s < 0.52 for s in slopes), slopes
+checks.append((True, "E014 Q11 exponent in [0.48, 0.52]",
+               min(slopes), 0.4936))
+
+coll = {r["n_int"]: r for r in q11["collocation"]}
+chk("E014 Q11 colloc n=16 rows", coll[16]["n_residual_rows"], 448, 0.0)
+chk("E014 Q11 colloc n=20 rows", coll[20]["n_residual_rows"], 592, 0.0)
+chk("E014 Q11 colloc n=24 rows", coll[24]["n_residual_rows"], 768, 0.0)
+chk("E014 Q11 colloc n=16 rank", coll[16]["rank_1e8"], 91, 0.0)
+chk("E014 Q11 colloc n=20 rank", coll[20]["rank_1e8"], 108, 0.0)
+chk("E014 Q11 colloc n=24 rank", coll[24]["rank_1e8"], 99, 0.0)
+chk("E014 Q11 colloc n=16 PR", coll[16]["participation_ratio"], 7.25, 0.01)
+chk("E014 Q11 colloc n=24 PR", coll[24]["participation_ratio"], 8.63, 0.01)
+
 bad = [c for c in checks if not c[0]]
 for ok, label, got, want in checks:
     print(("PASS " if ok else "FAIL ") + f"{label}: got {got:.6g}, want {want:.6g}")

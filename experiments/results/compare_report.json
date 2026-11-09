@@ -113,5 +113,57 @@
     "missing_in_new": [],
     "extra_in_new": [],
     "metadata_drift": []
+  },
+  {
+    "file": "q2_seeds.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 443,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": []
+  },
+  {
+    "file": "q3_ntk_scaling.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 128,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": []
+  },
+  {
+    "file": "q4_fourier.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 126,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": []
+  },
+  {
+    "file": "q11_2d.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 124,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": []
   }
 ]

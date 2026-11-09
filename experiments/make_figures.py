@@ -17,6 +17,11 @@ Q1 = json.loads((RES / "second_order_results.json").read_text())
 SPEC = json.loads((RES / "diag_rank.json").read_text())
 
 
+def _load(name: str):
+    p = RES / name
+    return json.loads(p.read_text()) if p.exists() else None
+
+
 def fig_validity_radius(d):
     rows = d["part_c"]
     alpha = [r["alpha"] for r in rows]
@@ -186,10 +191,118 @@ def fig_second_order(q1, spec):
     plt.close(fig)
 
 
+def fig_robustness(q2, q3, q4, q11):
+    """One panel per generalisation axis: seed/optimiser, prior scaling,
+    architecture, dimension."""
+    if not all((q2, q3, q4, q11)):
+        return
+
+    fig, ax = plt.subplots(2, 2, figsize=(12.5, 9.0))
+
+    # A: Q2, kappa by seed and optimiser
+    colors = {"adam": "#1f77b4", "lbfgs": "#d62728"}
+    for opt in ("adam", "lbfgs"):
+        sub = [r for r in q2["rows"] if r["optimizer"] == opt]
+        ax[0, 0].plot([r["seed"] for r in sub], [r["kappa"] for r in sub],
+                      "o-", color=colors[opt], lw=1.5, label=opt.upper())
+        med = np.median([r["kappa"] for r in sub])
+        ax[0, 0].axhline(med, color=colors[opt], ls=":", lw=0.9)
+    ax[0, 0].set_yscale("log")
+    ax[0, 0].set_xticks(sorted({r["seed"] for r in q2["rows"]}))
+    ax[0, 0].set_xlabel("random seed")
+    ax[0, 0].set_ylabel(r"$\kappa$")
+    ax[0, 0].set_title("Q2: seeds and optimisers")
+    ax[0, 0].legend(frameon=False, fontsize=8)
+    ax[0, 0].grid(True, which="both", alpha=0.25)
+
+    # B: Q3, kappa vs width under fixed and NTK prior scaling
+    for regime, col in (("fixed", "#1f77b4"), ("ntk", "#2ca02c")):
+        sub = sorted([r for r in q3["rows"] if r["regime"] == regime],
+                     key=lambda r: r["width"])
+        ax[0, 1].plot([r["width"] for r in sub], [r["kappa"] for r in sub],
+                      "o-", color=col, lw=1.5,
+                      label=r"fixed $\sigma_p$" if regime == "fixed"
+                      else r"$\sigma_p \propto 1/\sqrt{\rm fan\ in}$")
+        for r in sub:
+            ax[0, 1].annotate(f"{100 * r['fit_over_signal']:.2f}%",
+                              (r["width"], r["kappa"]), fontsize=7,
+                              xytext=(3, 4), textcoords="offset points")
+    ax[0, 1].set_xscale("log", base=2)
+    ax[0, 1].set_yscale("log")
+    ax[0, 1].margins(y=0.14)
+    ax[0, 1].set_xlabel("hidden width")
+    ax[0, 1].set_ylabel(r"$\kappa$")
+    ax[0, 1].set_title(r"Q3: prior scaling (labels = fit error / signal)")
+    ax[0, 1].legend(frameon=False, fontsize=8)
+    ax[0, 1].grid(True, which="both", alpha=0.25)
+
+    # C: Q4, kappa for tanh vs Fourier features.
+    # Scatter, not bars: on a log axis a bar chart implies a zero baseline
+    # and exaggerates differences between values that all sit near 70-90.
+    rows4 = sorted(q4["rows"], key=lambda r: (r["arch"] != "tanh",
+                                              r["n_features"], r["feature_scale"]))
+    labels = ["tanh" if r["arch"] == "tanh"
+              else f"FF {r['n_features']}\ns={r['feature_scale']:g}" for r in rows4]
+    idx = np.arange(len(rows4))
+    kap = [r["kappa"] for r in rows4]
+    pr = [r["participation_ratio"] for r in rows4]
+    cols = ["#7f7f7f" if r["arch"] == "tanh" else "#9467bd" for r in rows4]
+    ax[1, 0].scatter(idx, kap, s=90, c=cols, zorder=3)
+    for i, (k, p) in enumerate(zip(kap, pr)):
+        ax[1, 0].annotate(f"PR {p:.1f}", (i, k), fontsize=7,
+                          xytext=(0, 7), textcoords="offset points", ha="center")
+    ax[1, 0].axhline(np.median(kap), color="grey", ls=":", lw=0.9)
+    ax[1, 0].set_ylim(0.9 * min(kap), 1.08 * max(kap))
+    ax[1, 0].set_xticks(idx)
+    ax[1, 0].set_xticklabels(labels, fontsize=7)
+    ax[1, 0].set_ylabel(r"$\kappa$")
+    ax[1, 0].set_title("Q4: tanh MLP vs Fourier features (log y)")
+    ax[1, 0].set_yscale("log")
+    ax[1, 0].grid(True, which="both", axis="y", alpha=0.25)
+
+    # D: Q11, rank and PR vs 2D mode.
+    # k=4 is underfit (1.6x signal); plot it as an open marker and break the
+    # line so it cannot be read as an asymptotic point.
+    resolved = [r for r in q11["rows"] if r["mode"] in (1, 2)]
+    underfit = [r for r in q11["rows"] if r["mode"] not in (1, 2)]
+    ax2 = ax[1, 1].twinx()
+    ax[1, 1].plot([r["mode"] for r in resolved], [r["rank_1e8"] for r in resolved],
+                  "o-", color="#1f77b4", lw=1.5, label="rank @1e-8 (resolved)")
+    ax2.plot([r["mode"] for r in resolved],
+             [r["participation_ratio"] for r in resolved],
+             "s--", color="#ff7f0e", lw=1.4, label="participation ratio (resolved)")
+    for r in underfit:
+        ax[1, 1].plot(r["mode"], r["rank_1e8"], "o", mfc="white", mec="#1f77b4",
+                      ms=8, mew=1.5, zorder=4)
+        ax2.plot(r["mode"], r["participation_ratio"], "s", mfc="white",
+                 mec="#ff7f0e", ms=8, mew=1.5, zorder=4)
+        ax[1, 1].annotate(f"underfit\nfit {r['fit_over_signal']:.2f}×",
+                          (r["mode"], r["rank_1e8"]), fontsize=7,
+                          xytext=(-8, -28), textcoords="offset points", ha="right")
+    for r in resolved:
+        ax[1, 1].annotate(f"fit {r['fit_over_signal']:.2f}×",
+                          (r["mode"], r["rank_1e8"]), fontsize=7,
+                          xytext=(4, -12), textcoords="offset points")
+    ax[1, 1].set_xlabel("2D spatial mode k")
+    ax[1, 1].set_ylabel("rank @1e-8", color="#1f77b4")
+    ax2.set_ylabel("participation ratio", color="#ff7f0e")
+    ax[1, 1].set_title("Q11: 2D Poisson (open = underfit, not asymptotic)")
+    ax[1, 1].grid(True, which="both", alpha=0.25)
+    h1, l1 = ax[1, 1].get_legend_handles_labels()
+    h2, l2 = ax2.get_legend_handles_labels()
+    ax[1, 1].legend(h1 + h2, l1 + l2, frameon=False, fontsize=8, loc="upper left")
+
+    fig.tight_layout()
+    fig.savefig(RES / "fig6_robustness.png", dpi=180, bbox_inches="tight")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     fig_validity_radius(DATA)
     fig_contraction(DATA)
     fig_reliability(DATA)
     fig_ppc(DATA)
     fig_second_order(Q1, SPEC)
+    fig_robustness(_load("q2_seeds.json"), _load("q3_ntk_scaling.json"),
+                   _load("q4_fourier.json"), _load("q11_2d.json"))
     print("wrote", sorted(p.name for p in RES.glob("fig*.png")))

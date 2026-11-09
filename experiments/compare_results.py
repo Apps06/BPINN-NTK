@@ -34,9 +34,14 @@ EXPECTED = [
     "q7_w32.json",
     "q7_w64.json",
     "q8_function_prior.json",
+    "q2_seeds.json",
+    "q3_ntk_scaling.json",
+    "q4_fourier.json",
+    "q11_2d.json",
 ]
 
 IGNORE_KEYS = ("runtime",)
+TIMING_SUFFIXES = ("/train_s", "/seconds")
 META_PREFIXES = ("/config", "/provenance")
 
 
@@ -72,7 +77,7 @@ def compare_one(name: str, start_ts: float) -> dict:
     worst, worst_key = 0.0, None
     n = 0
     for k in sorted(set(la) & set(lb)):
-        if any(t in k.lower() for t in IGNORE_KEYS):
+        if any(t in k.lower() for t in IGNORE_KEYS) or k.endswith(TIMING_SUFFIXES):
             continue
         va, vb = la[k], lb[k]
         if isinstance(va, bool) or isinstance(vb, bool) or not isinstance(va, (int, float)) or not isinstance(vb, (int, float)):

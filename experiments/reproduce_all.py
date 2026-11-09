@@ -29,6 +29,25 @@ BASE = RES / "baseline"
 LOGS = RES / "repro_logs"
 TOL = 1e-8
 
+# Only these files are experiment outputs.  Report files written by the audit
+# itself (repro_summary.json, compare_report.json) and the stale
+# study_results_sigmay01.json must never enter the baseline: they would be
+# diffed against themselves.
+EXPECTED_FILES = [
+    "study_results.json",
+    "study_results_sigmay001.json",
+    "second_order_results.json",
+    "diag_rank.json",
+    "q7_complexity.json",
+    "q7_w32.json",
+    "q7_w64.json",
+    "q8_function_prior.json",
+    "q2_seeds.json",
+    "q3_ntk_scaling.json",
+    "q4_fourier.json",
+    "q11_2d.json",
+]
+
 COMMANDS = [
     ("quick", [sys.executable, "experiments/run_study.py", "--quick"]),
     ("full", [sys.executable, "experiments/run_study.py",
@@ -55,6 +74,20 @@ COMMANDS = [
     ("q8", [sys.executable, "experiments/q8_function_prior.py",
             "--steps", "2500", "--n-int", "120",
             "--workers", "10", "--datasets", "12"]),
+    ("q2_seeds", [sys.executable, "experiments/q2_seeds.py",
+                  "--seeds", "0", "1", "2", "3", "4",
+                  "--optimizers", "adam", "lbfgs",
+                  "--steps", "2500", "--lbfgs-iters", "1000", "--workers", "5"]),
+    ("q3_ntk", [sys.executable, "experiments/q3_ntk_scaling.py",
+                "--widths", "16", "32", "64",
+                "--regimes", "fixed", "ntk", "--steps", "4000", "--workers", "3"]),
+    ("q4_fourier", [sys.executable, "experiments/q4_fourier.py",
+                    "--steps", "2500", "--workers", "5"]),
+    ("q11_2d", [sys.executable, "experiments/q11_2d.py",
+                "--modes", "1", "2", "4", "--n-int", "24", "--n-bc", "48",
+                "--steps", "3000", "--lbfgs-iters", "3000",
+                "--optimizer", "adam+lbfgs", "--workers", "3",
+                "--colloc-nints", "16", "20", "24"]),
     ("figures", [sys.executable, "experiments/make_figures.py"]),
     ("verify", [sys.executable, "experiments/verify_worklog.py"]),
 ]
@@ -63,9 +96,10 @@ COMMANDS = [
 def snapshot() -> None:
     BASE.mkdir(exist_ok=True)
     n = 0
-    for p in sorted(RES.glob("*.json")):
-        dst = BASE / p.name
-        if not dst.exists():
+    for name in EXPECTED_FILES:
+        p = RES / name
+        dst = BASE / name
+        if p.exists() and not dst.exists():
             shutil.copy2(p, dst)
             n += 1
     print(f"snapshot: {n} new file(s) in {BASE.relative_to(ROOT)}", flush=True)
@@ -82,16 +116,30 @@ def leaves(obj, prefix=""):
         yield prefix, obj
 
 
-def skip_key(path: str) -> bool:
-    return "runtime" in path.lower()
+def skip_leaf(key: str) -> bool:
+    kl = key.lower()
+    return "runtime" in kl or kl.endswith("/train_s") or kl.endswith("/seconds")
+
+
+META_PREFIXES = ("/config", "/provenance")
+
+
+def is_meta(key: str) -> bool:
+    """Metadata records how a file was produced, not what it measured."""
+    return any(key.startswith(p) for p in META_PREFIXES)
 
 
 def compare() -> dict:
     report = {"tolerance_rel": TOL, "files": {}, "failures": []}
-    for new in sorted(RES.glob("*.json")):
-        old = BASE / new.name
+    for name in EXPECTED_FILES:
+        new = RES / name
+        old = BASE / name
+        if not new.exists():
+            report["files"][name] = {"status": "MISSING"}
+            report["failures"].append(name)
+            continue
         if not old.exists():
-            report["files"][new.name] = {"status": "no-baseline"}
+            report["files"][name] = {"status": "no-baseline"}
             continue
         a = json.loads(old.read_text())
         b = json.loads(new.read_text())
@@ -99,24 +147,33 @@ def compare() -> dict:
         lb = dict(leaves(b))
         only_a = sorted(set(la) - set(lb))
         only_b = sorted(set(lb) - set(la))
+        meta_only_a = [k for k in only_a if is_meta(k)]
+        meta_only_b = [k for k in only_b if is_meta(k)]
+        only_a = [k for k in only_a if not is_meta(k)]
+        only_b = [k for k in only_b if not is_meta(k)]
         worst = 0.0
         worst_key = None
         nnum = 0
         bad = []
+        meta_drift = []
         for k in sorted(set(la) & set(lb)):
-            if skip_key(k):
+            if skip_leaf(k):
                 continue
             va, vb = la[k], lb[k]
             if isinstance(va, bool) or isinstance(vb, bool):
                 ok = va == vb
                 rel = 0.0 if ok else math.inf
             elif isinstance(va, (int, float)) and isinstance(vb, (int, float)):
-                nnum += 1
-                denom = max(abs(va), abs(vb), 1e-12)
-                rel = abs(va - vb) / denom
+                rel = abs(va - vb) / max(abs(va), abs(vb), 1e-12)
             else:
                 ok = va == vb
                 rel = 0.0 if ok else math.inf
+            if is_meta(k):
+                if rel > 0:
+                    meta_drift.append({"key": k, "baseline": va, "new": vb})
+                continue
+            if isinstance(va, (int, float)) and isinstance(vb, (int, float)):
+                nnum += 1
             if rel > worst:
                 worst, worst_key = rel, k
             if rel > TOL:
@@ -124,24 +181,39 @@ def compare() -> dict:
         status = "match"
         if only_a or only_b or bad:
             status = "DIFF"
-            report["failures"].append(new.name)
-        report["files"][new.name] = {
+            report["failures"].append(name)
+        report["files"][name] = {
             "status": status,
             "numeric_leaves": nnum,
             "worst_rel": worst,
             "worst_key": worst_key,
             "missing_in_new": only_a[:10],
             "extra_in_new": only_b[:10],
+            "metadata_only_missing": meta_only_a[:10],
+            "metadata_only_extra": meta_only_b[:10],
+            "metadata_drift": meta_drift[:10],
             "n_bad": len(bad),
             "bad_examples": bad[:10],
         }
     return report
 
 
-def main() -> int:
+def main(compare_only: bool = False) -> int:
+    summary = {"commands": []}
+    if compare_only:
+        old = RES / "repro_summary.json"
+        if old.exists():
+            summary = json.loads(old.read_text())
+            summary["commands"] = [
+                r for r in summary.get("commands", []) if r.get("returncode") == 0
+            ]
+        report = compare()
+        summary["compare"] = report
+        (RES / "repro_summary.json").write_text(json.dumps(summary, indent=2))
+        return _report(summary, report, full_run=False)
+
     LOGS.mkdir(exist_ok=True)
     snapshot()
-    summary = {"commands": []}
     t_all = time.time()
     for name, cmd in COMMANDS:
         print(f"\n=== {name} ===\n{' '.join(cmd)}", flush=True)
@@ -164,7 +236,10 @@ def main() -> int:
     summary["compare"] = report
     summary["total_seconds"] = round(time.time() - t_all, 1)
     (RES / "repro_summary.json").write_text(json.dumps(summary, indent=2))
+    return _report(summary, report, full_run=True)
 
+
+def _report(summary: dict, report: dict, full_run: bool) -> int:
     print("\n" + "=" * 78)
     print("REPRODUCTION SUMMARY")
     print("=" * 78)
@@ -180,12 +255,26 @@ def main() -> int:
         else:
             print(f"  DIFF   {f:<36} worst rel {info['worst_rel']:.2e} "
                   f"at {info['worst_key']}")
+    nmeta = sum(len(i.get("metadata_drift", []))
+                + len(i.get("metadata_only_missing", []))
+                + len(i.get("metadata_only_extra", []))
+                for i in report["files"].values())
+    if nmeta:
+        print(f"\n  metadata-only differences (config/provenance): {nmeta} keys, not a failure")
     ok = (not report["failures"]
-          and all(r["returncode"] == 0 for r in summary["commands"])
-          and len(summary["commands"]) == len(COMMANDS))
+          and all(r["returncode"] == 0 for r in summary["commands"]))
+    if full_run:
+        ok = ok and len(summary["commands"]) == len(COMMANDS)
     print(f"\n{'PASS' if ok else 'FAIL'} - summary -> {RES / 'repro_summary.json'}")
     return 0 if ok else 1
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--compare-only", action="store_true",
+                    help="re-diff the current results against the baseline "
+                         "without re-running the experiments")
+    a = ap.parse_args()
+    raise SystemExit(main(compare_only=a.compare_only))

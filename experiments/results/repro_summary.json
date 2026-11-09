@@ -8,7 +8,7 @@
         "--quick"
       ],
       "returncode": 0,
-      "seconds": 46.6
+      "seconds": 80.7
     },
     {
       "name": "full",
@@ -25,7 +25,7 @@
         "16"
       ],
       "returncode": 0,
-      "seconds": 204.2
+      "seconds": 372.5
     },
     {
       "name": "sigma_y_0.001",
@@ -52,7 +52,7 @@
         "120"
       ],
       "returncode": 0,
-      "seconds": 75.6
+      "seconds": 85.0
     },
     {
       "name": "second_order",
@@ -69,7 +69,7 @@
         "20"
       ],
       "returncode": 0,
-      "seconds": 79.0
+      "seconds": 84.0
     },
     {
       "name": "diag_rank",
@@ -78,7 +78,7 @@
         "experiments/diag_rank.py"
       ],
       "returncode": 0,
-      "seconds": 18.4
+      "seconds": 18.1
     },
     {
       "name": "q7_k",
@@ -95,7 +95,7 @@
         "240"
       ],
       "returncode": 0,
-      "seconds": 17.2
+      "seconds": 15.8
     },
     {
       "name": "q7_w32",
@@ -114,7 +114,7 @@
         "q7_w32.json"
       ],
       "returncode": 0,
-      "seconds": 19.5
+      "seconds": 18.1
     },
     {
       "name": "q7_w64",
@@ -132,7 +132,7 @@
         "q7_w64.json"
       ],
       "returncode": 0,
-      "seconds": 42.2
+      "seconds": 41.1
     },
     {
       "name": "q8",
@@ -149,7 +149,93 @@
         "12"
       ],
       "returncode": 0,
-      "seconds": 100.4
+      "seconds": 92.2
+    },
+    {
+      "name": "q2_seeds",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/q2_seeds.py",
+        "--seeds",
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "--optimizers",
+        "adam",
+        "lbfgs",
+        "--steps",
+        "2500",
+        "--lbfgs-iters",
+        "1000",
+        "--workers",
+        "5"
+      ],
+      "returncode": 0,
+      "seconds": 21.9
+    },
+    {
+      "name": "q3_ntk",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/q3_ntk_scaling.py",
+        "--widths",
+        "16",
+        "32",
+        "64",
+        "--regimes",
+        "fixed",
+        "ntk",
+        "--steps",
+        "4000",
+        "--workers",
+        "3"
+      ],
+      "returncode": 0,
+      "seconds": 48.6
+    },
+    {
+      "name": "q4_fourier",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/q4_fourier.py",
+        "--steps",
+        "2500",
+        "--workers",
+        "5"
+      ],
+      "returncode": 0,
+      "seconds": 18.7
+    },
+    {
+      "name": "q11_2d",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/q11_2d.py",
+        "--modes",
+        "1",
+        "2",
+        "4",
+        "--n-int",
+        "24",
+        "--n-bc",
+        "48",
+        "--steps",
+        "3000",
+        "--lbfgs-iters",
+        "3000",
+        "--optimizer",
+        "adam+lbfgs",
+        "--workers",
+        "3",
+        "--colloc-nints",
+        "16",
+        "20",
+        "24"
+      ],
+      "returncode": 0,
+      "seconds": 75.9
     },
     {
       "name": "figures",
@@ -158,7 +244,7 @@
         "experiments/make_figures.py"
       ],
       "returncode": 0,
-      "seconds": 4.8
+      "seconds": 5.0
     },
     {
       "name": "verify",
@@ -173,6 +259,83 @@
   "compare": {
     "tolerance_rel": 1e-08,
     "files": {
+      "study_results.json": {
+        "status": "match",
+        "numeric_leaves": 235,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "metadata_only_missing": [
+          "/config/skip[0]",
+          "/config/skip[1]",
+          "/config/skip[2]",
+          "/config/skip[3]"
+        ],
+        "metadata_only_extra": [
+          "/provenance[0]/config/alphas[0]",
+          "/provenance[0]/config/alphas[1]",
+          "/provenance[0]/config/alphas[2]",
+          "/provenance[0]/config/alphas[3]",
+          "/provenance[0]/config/alphas[4]",
+          "/provenance[0]/config/calib_priors[0]",
+          "/provenance[0]/config/calib_priors[1]",
+          "/provenance[0]/config/calib_priors[2]",
+          "/provenance[0]/config/datasets",
+          "/provenance[0]/config/n_int"
+        ],
+        "metadata_drift": [
+          {
+            "key": "/config/datasets",
+            "baseline": 20,
+            "new": 30
+          },
+          {
+            "key": "/config/workers",
+            "baseline": 21,
+            "new": 16
+          }
+        ],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "study_results_sigmay001.json": {
+        "status": "match",
+        "numeric_leaves": 41,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "metadata_only_missing": [],
+        "metadata_only_extra": [
+          "/provenance[0]/config/alphas[0]",
+          "/provenance[0]/config/alphas[1]",
+          "/provenance[0]/config/alphas[2]",
+          "/provenance[0]/config/alphas[3]",
+          "/provenance[0]/config/alphas[4]",
+          "/provenance[0]/config/calib_priors[0]",
+          "/provenance[0]/config/calib_priors[1]",
+          "/provenance[0]/config/datasets",
+          "/provenance[0]/config/n_int",
+          "/provenance[0]/config/out"
+        ],
+        "metadata_drift": [],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "second_order_results.json": {
+        "status": "match",
+        "numeric_leaves": 245,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "metadata_only_missing": [],
+        "metadata_only_extra": [],
+        "metadata_drift": [],
+        "n_bad": 0,
+        "bad_examples": []
+      },
       "diag_rank.json": {
         "status": "match",
         "numeric_leaves": 130,
@@ -180,114 +343,120 @@
         "worst_key": null,
         "missing_in_new": [],
         "extra_in_new": [],
+        "metadata_only_missing": [],
+        "metadata_only_extra": [],
+        "metadata_drift": [],
         "n_bad": 0,
         "bad_examples": []
       },
       "q7_complexity.json": {
-        "status": "DIFF",
-        "numeric_leaves": 70,
-        "worst_rel": 0.0,
-        "worst_key": null,
-        "missing_in_new": [],
-        "extra_in_new": [
-          "/config/out"
-        ],
-        "n_bad": 0,
-        "bad_examples": []
-      },
-      "q7_w32.json": {
-        "status": "match",
-        "numeric_leaves": 44,
-        "worst_rel": 0.0,
-        "worst_key": null,
-        "missing_in_new": [],
-        "extra_in_new": [],
-        "n_bad": 0,
-        "bad_examples": []
-      },
-      "q7_w64.json": {
-        "status": "match",
-        "numeric_leaves": 31,
-        "worst_rel": 0.0,
-        "worst_key": null,
-        "missing_in_new": [],
-        "extra_in_new": [],
-        "n_bad": 0,
-        "bad_examples": []
-      },
-      "q8_function_prior.json": {
-        "status": "match",
-        "numeric_leaves": 130,
-        "worst_rel": 0.0,
-        "worst_key": null,
-        "missing_in_new": [],
-        "extra_in_new": [],
-        "n_bad": 0,
-        "bad_examples": []
-      },
-      "second_order_results.json": {
-        "status": "match",
-        "numeric_leaves": 255,
-        "worst_rel": 0.0,
-        "worst_key": null,
-        "missing_in_new": [],
-        "extra_in_new": [],
-        "n_bad": 0,
-        "bad_examples": []
-      },
-      "study_results.json": {
-        "status": "DIFF",
-        "numeric_leaves": 255,
-        "worst_rel": 0.3333333333333333,
-        "worst_key": "/config/datasets",
-        "missing_in_new": [
-          "/config/skip[0]",
-          "/config/skip[1]",
-          "/config/skip[2]",
-          "/config/skip[3]"
-        ],
-        "extra_in_new": [],
-        "n_bad": 2,
-        "bad_examples": [
-          {
-            "key": "/config/datasets",
-            "baseline": 20,
-            "new": 30,
-            "rel": 0.3333333333333333
-          },
-          {
-            "key": "/config/workers",
-            "baseline": 21,
-            "new": 16,
-            "rel": 0.23809523809523808
-          }
-        ]
-      },
-      "study_results_sigmay001.json": {
         "status": "match",
         "numeric_leaves": 60,
         "worst_rel": 0.0,
         "worst_key": null,
         "missing_in_new": [],
         "extra_in_new": [],
+        "metadata_only_missing": [],
+        "metadata_only_extra": [
+          "/config/out"
+        ],
+        "metadata_drift": [],
         "n_bad": 0,
         "bad_examples": []
       },
-      "study_results_sigmay01.json": {
+      "q7_w32.json": {
         "status": "match",
-        "numeric_leaves": 255,
+        "numeric_leaves": 36,
         "worst_rel": 0.0,
         "worst_key": null,
         "missing_in_new": [],
         "extra_in_new": [],
+        "metadata_only_missing": [],
+        "metadata_only_extra": [],
+        "metadata_drift": [],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "q7_w64.json": {
+        "status": "match",
+        "numeric_leaves": 24,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "metadata_only_missing": [],
+        "metadata_only_extra": [],
+        "metadata_drift": [],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "q8_function_prior.json": {
+        "status": "match",
+        "numeric_leaves": 113,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "metadata_only_missing": [],
+        "metadata_only_extra": [],
+        "metadata_drift": [],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "q2_seeds.json": {
+        "status": "match",
+        "numeric_leaves": 433,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "metadata_only_missing": [],
+        "metadata_only_extra": [],
+        "metadata_drift": [],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "q3_ntk_scaling.json": {
+        "status": "match",
+        "numeric_leaves": 121,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "metadata_only_missing": [],
+        "metadata_only_extra": [],
+        "metadata_drift": [],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "q4_fourier.json": {
+        "status": "match",
+        "numeric_leaves": 121,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "metadata_only_missing": [],
+        "metadata_only_extra": [],
+        "metadata_drift": [],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "q11_2d.json": {
+        "status": "match",
+        "numeric_leaves": 111,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "metadata_only_missing": [],
+        "metadata_only_extra": [],
+        "metadata_drift": [],
         "n_bad": 0,
         "bad_examples": []
       }
     },
-    "failures": [
-      "q7_complexity.json",
-      "study_results.json"
-    ]
+    "failures": []
   },
-  "total_seconds": 608.1
+  "total_seconds": 977.7
 }

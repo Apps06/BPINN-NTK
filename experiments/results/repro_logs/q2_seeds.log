@@ -1,0 +1,17 @@
+==============================================================================
+Q2 - seeds and optimisers
+==============================================================================
+  adam  seed=0  fit/sig= 0.006  rank=14  PR= 3.48  kappa=  56.94  slope=0.493  a*=3.08e-04  cov1= 1.00  cov2= 0.08  PPC=  101.1
+  adam  seed=1  fit/sig= 0.007  rank=13  PR= 3.24  kappa=  64.86  slope=0.489  a*=2.38e-04  cov1= 1.00  cov2= 0.11  PPC=   97.4
+  adam  seed=2  fit/sig= 0.006  rank=13  PR= 3.45  kappa=  70.17  slope=0.491  a*=2.03e-04  cov1= 1.00  cov2= 0.05  PPC=   84.1
+  adam  seed=3  fit/sig= 0.008  rank=13  PR= 3.80  kappa=  76.40  slope=0.491  a*=1.71e-04  cov1= 1.00  cov2= 0.16  PPC=  119.1
+  adam  seed=4  fit/sig= 0.008  rank=13  PR= 3.27  kappa=  63.21  slope=0.493  a*=2.50e-04  cov1= 1.00  cov2= 0.14  PPC=   96.1
+  lbfgs seed=0  fit/sig= 0.008  rank=11  PR= 3.44  kappa=  54.22  slope=0.506  a*=3.40e-04  cov1= 1.00  cov2= 0.12  PPC=   65.4
+  lbfgs seed=1  fit/sig= 0.008  rank=11  PR= 3.44  kappa=  66.66  slope=0.505  a*=2.25e-04  cov1= 1.00  cov2= 0.10  PPC=   74.2
+  lbfgs seed=2  fit/sig= 0.008  rank=11  PR= 3.44  kappa=  54.51  slope=0.503  a*=3.37e-04  cov1= 1.00  cov2= 0.13  PPC=   64.3
+  lbfgs seed=3  fit/sig= 0.008  rank=11  PR= 3.44  kappa=  67.73  slope=0.515  a*=2.18e-04  cov1= 1.00  cov2= 0.15  PPC=   59.5
+  lbfgs seed=4  fit/sig= 0.008  rank=11  PR= 3.44  kappa=  55.04  slope=0.507  a*=3.30e-04  cov1= 1.00  cov2= 0.07  PPC=   57.9
+
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q2_seeds.json  (19s)
+  adam  kappa median=64.86 [56.94, 76.40]  alpha* median=2.38e-04  PPC median=97.4
+  lbfgs kappa median=55.04 [54.22, 67.73]  alpha* median=3.30e-04  PPC median=64.3

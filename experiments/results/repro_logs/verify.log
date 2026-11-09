@@ -66,5 +66,77 @@ PASS E009 oracle cal 1st width invariant (lam=0): got 0.00418236, want 0.0042
 PASS E009 oracle cal 1st width invariant (lam=100): got 0.00418213, want 0.0042
 PASS E009 oracle cal lam=0 2nd width95: got 1.28269, want 1.2827
 PASS E009 oracle cal lam=100 2nd width95: got 0.131162, want 0.1312
+PASS E011 Q2 Adam kappa median: got 64.8611, want 64.86
+PASS E011 Q2 LBFGS kappa median: got 55.0362, want 55.04
+PASS E011 Q2 Adam kappa min: got 56.9371, want 56.94
+PASS E011 Q2 Adam kappa max: got 76.4029, want 76.4
+PASS E011 Q2 LBFGS kappa min: got 54.2177, want 54.22
+PASS E011 Q2 LBFGS kappa max: got 67.7293, want 67.73
+PASS E011 Q2 kappa spread < 1.5x all runs: got 1.40919, want 1.34
+PASS E011 Q2 alpha* < 1e-3 in all runs: got 0.000340187, want 0.00034
+PASS E011 Q2 exponent in [0.48, 0.52]: got 0.489425, want 0.489
+PASS E011 Q2 Adam seed0 slope: got 0.492529, want 0.4925
+PASS E011 Q2 LBFGS seed3 slope: got 0.514532, want 0.5145
+PASS E011 Q2 max cov_err_1st: got 0.999883, want 1
+PASS E011 Q2 max cov_err_2nd: got 0.16324, want 0.163
+PASS E011 Q2 min PPC: got 57.8678, want 57.9
+PASS E011 Q2 max PPC: got 119.069, want 119.1
+PASS E011 Q2 max fit/signal: got 0.00839229, want 0.008
+PASS E011 Q2 rank 11 (LBFGS) / 13-14 (Adam): got 11, want 11
+PASS E012 Q3 fixed w16 kappa: got 74.5893, want 74.59
+PASS E012 Q3 fixed w32 kappa: got 103.175, want 103.18
+PASS E012 Q3 fixed w64 kappa: got 171.043, want 171.04
+PASS E012 Q3 ntk w32 kappa: got 41.5037, want 41.5
+PASS E012 Q3 ntk w64 kappa: got 38.1593, want 38.16
+PASS E012 Q3 fixed w64 alpha*: got 3.41815e-05, want 3.42e-05
+PASS E012 Q3 ntk w64 alpha*: got 0.000686752, want 0.000687
+PASS E012 Q3 ntk w64 sigma_prior: got 0.1, want 0.1
+PASS E012 Q3 fixed w64 PPC: got 533.101, want 533.1
+PASS E012 Q3 ntk w64 PPC: got 32.393, want 32.4
+PASS E012 Q3 all fits < 2% of signal: got 0.0177001, want 0.018
+PASS E012 Q3 1st-order cov error ~1 everywhere: got 0.999617, want 1
+PASS E013 Q4 tanh kappa: got 75.4267, want 75.43
+PASS E013 Q4 FF16 s1 kappa: got 83.5853, want 83.59
+PASS E013 Q4 FF16 s1 rank: got 37, want 37
+PASS E013 Q4 FF16 s1 PR: got 6.08594, want 6.09
+PASS E013 Q4 FF16 s1 null share: got 0.973646, want 0.97
+PASS E013 Q4 FF32 s2 rank: got 74, want 74
+PASS E013 Q4 FF32 s2 PR: got 10.7644, want 10.76
+PASS E013 Q4 FF32 s2 null share: got 0.953426, want 0.95
+PASS E013 Q4 FF32 s2 PPC: got 1.45614e+06, want 1.456e+06
+PASS E013 Q4 min null share: got 0.953426, want 0.95
+PASS E013 Q4 max cov_err_2nd: got 0.337481, want 0.34
+PASS E013 Q4 1st-order cov error ~1 everywhere: got 0.999717, want 1
+PASS E014 Q11 k=1 fit/signal: got 0.0384402, want 0.038
+PASS E014 Q11 k=2 fit/signal: got 0.132375, want 0.132
+PASS E014 Q11 k=4 fit/signal > 1 (underfit): got 1.63232, want 1.632
+PASS E014 Q11 k=1 rank: got 69, want 69
+PASS E014 Q11 k=2 rank: got 99, want 99
+PASS E014 Q11 n_params: got 337, want 337
+PASS E014 Q11 k=1 PR: got 5.58929, want 5.59
+PASS E014 Q11 k=2 PR: got 8.63322, want 8.63
+PASS E014 Q11 k=1 kappa: got 384.211, want 384.21
+PASS E014 Q11 k=2 kappa: got 350.51, want 350.51
+PASS E014 Q11 k=1 alpha*: got 6.77423e-06, want 6.77e-06
+PASS E014 Q11 k=2 alpha*: got 8.13952e-06, want 8.14e-06
+PASS E014 Q11 k=1 tau 1st: got 347.552, want 347.55
+PASS E014 Q11 k=1 tau 2nd: got 135.943, want 135.94
+PASS E014 Q11 k=1 cov 2nd: got 0.0440901, want 0.04
+PASS E014 Q11 k=2 cov 2nd: got 0.097201, want 0.1
+PASS E014 Q11 k=1 null share: got 0.877209, want 0.88
+PASS E014 Q11 k=2 null share: got 0.814448, want 0.81
+PASS E014 Q11 k=1 PPC: got 933.138, want 933.1
+PASS E014 Q11 k=2 PPC: got 1176.04, want 1176
+PASS E014 Q11 1st-order cov error ~1 everywhere: got 0.999998, want 1
+PASS E014 Q11 first-order null response < 1e-6: got 7.8938e-08, want 7.9e-08
+PASS E014 Q11 exponent in [0.48, 0.52]: got 0.493581, want 0.4936
+PASS E014 Q11 colloc n=16 rows: got 448, want 448
+PASS E014 Q11 colloc n=20 rows: got 592, want 592
+PASS E014 Q11 colloc n=24 rows: got 768, want 768
+PASS E014 Q11 colloc n=16 rank: got 91, want 91
+PASS E014 Q11 colloc n=20 rank: got 108, want 108
+PASS E014 Q11 colloc n=24 rank: got 99, want 99
+PASS E014 Q11 colloc n=16 PR: got 7.2522, want 7.25
+PASS E014 Q11 colloc n=24 PR: got 8.63322, want 8.63
 
-68/68 checks passed
+140/140 checks passed

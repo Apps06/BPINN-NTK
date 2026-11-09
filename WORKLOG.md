@@ -45,30 +45,49 @@ Entry skeleton:
 
 ## 1. Snapshot
 
-**As of 2026-11-05.** Phase: exploratory, single toy problem, pre-paper.
+**As of 2026-11-09.** Phase: exploratory, four robustness axes checked
+(seeds/optimisers, prior scaling, architecture, dimension), pre-paper.
 
 One-line status: the original proposal is dead; what replaced it is a sharper
-and more defensible claim, but it is not yet earned.
+and more defensible claim, and the four most obvious "it's just your one
+configuration" objections have now been tested.
 
 **Headline result.** The tangent-Gaussian representation of a Bayesian PINN
-obeys `τ(α) = κ·√α` with measured exponent 0.4967. The validity radius
-`α* = κ⁻²` is roughly 10⁻³ to 10⁻⁴ for any prior at which the network fits,
-i.e. the representation is faithful only where the model is useless.
+obeys `τ(α) = κ·√α` with measured exponent 0.490–0.515 across every
+configuration tested. The validity radius `α* = κ⁻²` is `6.8×10⁻⁶`–`6.9×10⁻⁴`
+for any prior at which the network fits, i.e. the representation is faithful
+only where the model is useless.
 
 **Mechanism.** The residual Jacobian is severely sloppy: its spectrum decays
-geometrically (0.21× per index), with a participation ratio of 3.3–3.8 and
-only ~13 of 321 directions above 1e-8. The dominant variance lives in
-directions with *exactly zero* first-order effect, which is why the tangent
-process cannot see it and why second-order recovers the scale.
+geometrically (0.12–0.88× per index, dependent on architecture and dimension),
+with a participation ratio of 3.2–16.3 and only 11–200 of 321–337 directions
+above 1e-8. The dominant variance lives in directions with *exactly zero*
+first-order effect (`<10⁻⁷`), which is why the tangent process cannot see it
+and why second-order recovers the scale.
 
-**Scope of the mechanism.** The effective dimension is **set by the complexity
-of the field, not by the parameter count**: it grows 16→22→29→48 as the
-solution's spatial frequency goes 1→2→4→8→16, while at fixed complexity it is
-unchanged when the width goes 16→32. And the null space is unreachable by any
-Gaussian function-space prior: the fraction of a Sobolev (`u`, `u'`, `u''`)
-penalty's energy inside `null(J_res)` is `10⁻²²`–`10⁻¹⁶`, so an H¹ prior leaves
-the PPC at 109. An oracle prior on the null space does fix it (PPC 109→3.4),
-but it is data-dependent and therefore not a prior.
+**Scope of the mechanism (post-Q2–Q11).**
+
+- *Seeds and optimisers (Q2).* `κ` spans 55–76 over 5 seeds × {Adam, L-BFGS},
+  a spread of only 1.41×; `α* < 3.4×10⁻⁴` everywhere. Not a one-seed artefact.
+- *Prior scaling (Q3).* Under a fixed prior, `κ` grows 74.6 → 171 with width.
+  Under NTK scaling `σ ∝ 1/√fan-in`, `κ` *falls* 74.6 → 41.5 → 38.2. The width
+  trend was prior scaling; the failure is width-robust either way.
+- *Architecture (Q4).* Fourier features give `κ` 68.8–91.6, null share
+  0.95–0.98, and second-order covariance error 0.22–0.34. The mechanism
+  survives; effective dimension (rank 37–74, PR 6.1–10.8) and PPC magnitude
+  (`10⁴`–`10⁶`) are architecture-sensitive.
+- *Dimension (Q11).* In 2D Poisson, `κ` is 343–384, `α* ≈ 7–8×10⁻⁶`, null
+  share 0.81–0.88, and second-order covariance error 0.04–0.10. The failure is
+  stronger in 2D, not weaker.
+- *Complexity.* Effective dimension is **set by the complexity of the field,
+  not by the parameter count**: in 1D it grows 16→48 as spatial frequency goes
+  1→16, flat in width at fixed complexity; in 2D it grows 69→99 from `k=1` to
+  `k=2`. The 2D collocation sweep does not track row count.
+- *Null space.* Unreachable by any Gaussian function-space prior: the fraction
+  of a Sobolev (`u`, `u'`, `u''`) penalty's energy inside `null(J_res)` is
+  `10⁻²²`–`10⁻¹⁶`, so an H¹ prior leaves the PPC at 109. An oracle prior on
+  the null space does fix it (PPC 109→3.4), but it is data-dependent and
+  therefore not a prior.
 
 
 **State of the deliverable.**
@@ -76,8 +95,8 @@ but it is data-dependent and therefore not a prior.
 | | |
 |---|---|
 | Paper claim | formed, and mapped in `ROADMAP.md` |
-| Supporting evidence | strong on one PDE, one architecture family |
-| Generalisation | untested (seeds, parameterisation, architecture, 2D) |
+| Supporting evidence | strong on two PDEs (1D/2D), two architectures (tanh/Fourier), 5 seeds, 2 optimisers |
+| Generalisation | tested on four axes; still synthetic and low-dimensional |
 | Method/correction | attempted: second order fixes covariance, not the posterior; Gaussian function-space priors are ruled out |
 | GW application | not attempted, not needed yet |
 | Venue target | AISTATS/UAI or SIAM/ASA JUQ; workshop as fallback |
@@ -93,16 +112,16 @@ Edited in place. `SUPPORTED` = measured and reproducible here.
 |---|---|---|---|---|
 | C1 | Laplace predictive covariance ≡ GP regression with prior-scaled NTK (`σ²·K_NTK`) | **SUPPORTED** | relative error `1.1e-11`, `part_a.equivalence_error` | proved + measured |
 | C2 | `JΣJᵀ` vs `JJᵀ` reveals a new geometric object | **REFUTED** | raw-NTK gap is prior variance; C1 | high |
-| C3 | `τ(α) = κ·√α`, validity radius `κ⁻²` | **SUPPORTED** | slope 0.4967; per-decade ratio 3.162 = √10 | high (1 config for α-scaling) |
-| C4 | `κ` is large exactly when the fit is good | **SUPPORTED** | 10 configs, 2 widths, `part_b` | high |
-| C5 | The Laplace weight posterior places mass where the PDE is violated | **SUPPORTED** | 98% of draws `χ²/dof > 10`, `part_e` | high |
+| C3 | `τ(α) = κ·√α`, validity radius `κ⁻²` | **SUPPORTED** | slope 0.490–0.515 across Q2/Q3/Q4/Q11; 0.4967 in the main sweep | high (8 configurations) |
+| C4 | `κ` is large exactly when the fit is good | **SUPPORTED** | 10 configs, 2 widths, `part_b`; Q3 widths 16/32/64 | high |
+| C5 | The Laplace weight posterior places mass where the PDE is violated | **SUPPORTED** | 98% of draws `χ²/dof > 10`, `part_e`; PPC 32–2151 across Q2–Q11 | high |
 | C6 | The linearised covariance conceals C5 | **SUPPORTED** | 0.91–0.93 coverage at 95% vs 12× too-wide push-forward | medium-high |
-| C7 | Tangent representation is valid only where the model does not fit | **SUPPORTED** | disjoint regimes, `part_b` | medium (see Q3) |
+| C7 | Tangent representation is valid only where the model does not fit | **SUPPORTED** | disjoint regimes, `part_b`; survives Q2/Q3/Q4/Q11 | high |
 | C8 | A second-order push-forward repairs the predictive covariance (C6) | **SUPPORTED** | cov error 1.00 → 0.02–0.24; predicted sd 0.05× → 3.90× signal vs exact 3.52× | high |
 | C8b | A second-order push-forward repairs the PPC (C5) | **REFUTED** | both orders use the same weight draws; the PPC is a property of `theta`, not of the expansion | by construction |
-| C9 | `κ` is stable across seeds and optimisers | **OPEN** | spectrum checked on 2 seeds; `κ` itself not | — |
-| C10 | C3–C7 hold under NTK parameterisation (width-scaled prior) | **OPEN** | `σ_prior` held fixed across widths | — |
-| C11 | C3–C7 hold beyond tanh MLP on 1D Poisson | **OPEN** | — | — |
+| C9 | `κ` is stable across seeds and optimisers | **SUPPORTED** | Q2: 5 seeds × 2 optimisers, `κ` 54.2–76.4 (1.41× spread), `α* < 3.4×10⁻⁴` | high |
+| C10 | C3–C7 hold under NTK parameterisation (width-scaled prior) | **SUPPORTED** | Q3: widths 16/32/64, `κ` 38–75 under NTK, `α* < 6.9×10⁻⁴`, PPC 32–108 | high |
+| C11 | C3–C7 hold beyond tanh MLP on 1D Poisson | **SUPPORTED** | Q4: Fourier features, `κ` 69–92, null share 0.95–0.98, cov2 0.22–0.34 | high |
 | C12 | A GP residual captures non-Gaussian glitches | **REFUTED** | GP is Gaussian at process level | high (argument, not experiment) |
 | C13 | This beats DINGO / is GW-relevant | **REFUTED as stated** | nothing GW attempted | — |
 | C14 | The residual Jacobian is numerically low-rank and the effective dimension does not grow with width or collocation count | **SUPPORTED** | geometric decay 0.21/index, PR 3.3–3.8, ~13 above 1e-8, stable across width 8/16/32 and `n_int` 60/120/300 | medium-high (tolerance dependence) |
@@ -112,6 +131,10 @@ Edited in place. `SUPPORTED` = measured and reproducible here.
 | C18 | First-order function observables vanish on `null(J_res)`: `rowspace(J_u) ⊆ rowspace(J_res)` | **SUPPORTED** | prior energy in null: `u` 1.7e-22, `u'` 1.7e-19, `u''` 1.6e-16 | high |
 | C19 | No Gaussian prior built from a first-order function-space operator can reduce variance in `null(J_res)` | **SUPPORTED** | H¹ prior λ up to 1000: PPC 109→335, tr(Σ) unchanged to 4 digits | high (follows from C18) |
 | C20 | An oracle prior on `null(J_res)` localises the failure: it fixes most of the PPC, but the 1st-order predictive is invariant to it | **SUPPORTED** | PPC 109→3.4; 2nd-order width 1.28→0.13; 1st-order width 0.0042 and coverage 0.939 unchanged | high |
+| C21 | The width trend in `κ` under a fixed prior is a prior-scaling artefact, not network geometry | **SUPPORTED** | Q3: fixed prior `κ` 74.6→103→171; NTK prior `κ` 74.6→41.5→38.2 | high |
+| C22 | C3–C8 and C18 survive in two spatial dimensions; the tangent failure is stronger there | **SUPPORTED** | Q11: 2D Poisson `κ` 343–384, `α* ≈ 7–8×10⁻⁶`, null share 0.81–0.88, cov2 0.04–0.10, 1st-order null response `<10⁻⁷` | high (2 resolved modes) |
+| C23 | The effective dimension and PPC magnitude are architecture-sensitive; the mechanism is not | **SUPPORTED** | Q4: rank 13→37–74, PR 3.8→6.1–10.8, PPC 116→3.7×10⁴–1.5×10⁶; `κ`, null share, cov2 unchanged in character | high |
+| C24 | In 2D, the effective dimension grows with field complexity but does not track collocation count | **SUPPORTED, with caveat** | Q11: rank 69→99 for `k`=1→2; collocation rows 448/592/768 → rank 91/108/99, but fit quality also changes (0.45→0.13) | medium |
 
 ---
 
@@ -131,6 +154,11 @@ Edited in place. `SUPPORTED` = measured and reproducible here.
 | D010 | 2026-11-05 | Replace "effective dimension ≈ 13 always" with "set by task complexity, independent of parameter count" | C17: rank grows 16→48 with spatial frequency, flat in width at fixed task |
 | D011 | 2026-11-05 | Stop searching for a quadratic function-space prior; the fix must be non-Gaussian or architectural | C18/C19: every first-order function-space penalty has zero energy in `null(J_res)` |
 | D012 | 2026-11-09 | `run_study.py` writes a `provenance` list; `config` is the latest invocation only | the old `prev.update(results)` let a file advertise a config that did not produce its data |
+| D013 | 2026-11-09 | Quote the *range* of `κ` across seeds/optimisers, not a single value | Q2: `κ` 54.2–76.4 across 10 runs; a single number would overstate precision |
+| D014 | 2026-11-09 | Do not claim "`κ` grows with width"; claim "the validity failure is width-robust under NTK parameterisation" | Q3: the growth is a fixed-prior effect; NTK scaling reverses it while leaving `κ ≫ 1` |
+| D015 | 2026-11-09 | Report architecture sensitivity of the effective dimension and PPC magnitude; do not present tanh numbers as architecture-free | Q4: rank/PR and PPC move by factors 3–10⁴ under Fourier features |
+| D016 | 2026-11-09 | Report 2D as confirmatory for the null space, second order and validity failure; report the complexity trend as two resolved points with an explicit capacity caveat | Q11: `k=4` is at 163% of signal, so its rank/null share are not asymptotic |
+| D017 | 2026-11-09 | The audit fails on numeric leaves and on missing/extra data keys, but reports `/config` and `/provenance` drift separately | those keys record how a file was produced, not what it measured; conflating them with data made a bit-exact reproduction look like a failure |
 
 ---
 
@@ -169,24 +197,26 @@ That is stronger than "cancellation": the tangent covariance is blind to the
 prior's main defect, which is why it lands near the frequentist truth. Rewrite
 C16 in these terms.
 
-**Q2 — Is `κ` stable across seeds and optimisers?**
-Current: one seed per config. If `κ` swings by an order of magnitude, C3/C4
-weaken to anecdote. Run 5 seeds × 2 optimisers (Adam, LBFGS) at one config.
+**Q2 — ANSWERED (E011).** `κ` is 54.2–76.4 across 5 seeds × {Adam, L-BFGS},
+a 1.41× spread, and `α* < 3.4×10⁻⁴` in every run. C3/C4 are not one-seed
+artefacts. L-BFGS gives rank 11 vs Adam 13–14 at the same participation ratio,
+reinforcing D008.
 
-**Q3 — Does the result survive NTK parameterisation?**
-`σ_prior` is held fixed across widths, which flatters the width trend. Redo the
-16/32/64 sweep with `σ ∝ 1/√fan_in`. If `κ` collapses, C7 must be narrowed.
+**Q3 — ANSWERED (E012).** Under NTK scaling (`σ ∝ 1/√fan-in`), `κ` falls
+74.6 → 41.5 → 38.2 with width instead of rising. The width trend was prior
+scaling; the validity failure is width-robust. C7 holds; the *shape* of the
+width dependence does not.
 
-**Q4 — Does it survive a second architecture?**
-Minimum: one non-tanh activation (softplus or sin) and one 2D problem.
-A Fourier-feature net would be the interesting stress test.
+**Q4 — ANSWERED (E013).** Fourier features give `κ` 68.8–91.6, null share
+0.95–0.98, and second-order covariance error 0.22–0.34. The mechanism is not
+tanh-specific. Effective dimension and PPC magnitude *are* architecture-
+sensitive, so D015 applies.
 
-**Q11 — Does the complexity law hold in 2D?** *(new)*
-Q7 varies only the spatial frequency in 1D. In 2D the residual Jacobian has
-more room to grow, and the linearised-PDE argument (C18) still applies but the
-null-space dimension scales with `n_int` rather than the field. Test a 2D
-Poisson problem with a separable manufactured solution, and check whether rank
-tracks the number of active modes rather than the number of collocation points.
+**Q11 — ANSWERED (E014).** In 2D Poisson the null space persists (share
+0.81–0.88), second order still repairs covariance (1.00 → 0.04–0.10), and the
+validity failure is stronger (`κ` 343–384, `α* ≈ 7–8×10⁻⁶). Rank 69→99 for
+`k`=1→2 but does not track collocation count cleanly; `k=4` is underfit and is
+not used as an asymptotic point.
 
 **Q5 — The operator blocks are derived but unmeasured.**
 `K_f,Pf = JΣ(PJ)ᵀ`, `K_Pf,Pf = (PJ)Σ(PJ)ᵀ`. Never computed. Cheap to add, and
@@ -755,6 +785,245 @@ the gate, not a one-off.
 
 ---
 
+### E011 — 2026-11-09 — Q2: κ survives seeds and optimisers
+
+**Goal.** Test whether the validity radius is a property of the trained network
+or a one-seed artefact.
+
+**Ran.** `experiments/q2_seeds.py`: 5 seeds × {Adam 2500 steps, L-BFGS 1000
+iterations}, width 16×16, `n_int` 120, `σ_prior` 0.2, 1D Poisson. Every run
+records `κ` from a 4-point α sweep, `α* = κ⁻²`, the residual spectrum, the
+1st/2nd-order covariance error against 200 exact push-forward samples, and the
+PPC at `α=1`.
+
+**Result.** [measured]
+
+```
+optimiser  κ median [min, max]     exponent        α*                  rank   PR          cov1   cov2          PPC χ²/dof
+Adam       64.86 [56.94, 76.40]    0.4894–0.4932   1.71e-4–3.08e-4     13–14  3.24–3.80   1.00   0.050–0.163   84.1–119.1
+L-BFGS     55.04 [54.22, 67.73]    0.5025–0.5145   2.18e-4–3.40e-4     11     3.44        1.00   0.074–0.147   57.9–74.2
+```
+
+Fit error is 0.6–0.8% of signal in all 10 runs.
+
+**Interpretation.** [measured]
+
+- `κ` varies by at most 1.41× across all ten runs (1.34× within Adam, 1.25×
+  within L-BFGS). `α*` never exceeds `3.4e-4`. The exponent stays in
+  `[0.489, 0.515]`. C3/C4/C7 survive the seed and optimiser change.
+- L-BFGS reaches `rank=11` against Adam's 13–14, but the participation ratio is
+  unchanged (3.44 vs 3.24–3.80). The bare rank is optimiser-dependent, exactly
+  as D008 warned; the geometric decay/PR description is not.
+- Second order reduces the covariance error from 1.00 to 0.05–0.16 in every
+  run, and the PPC stays between 58 and 119 in every run. C8 and C8b survive.
+
+**Decision.** D013. Quote the range across seeds/optimisers, not a single `κ`.
+
+---
+
+### E012 — 2026-11-09 — Q3: the width trend is prior scaling, the failure is not
+
+**Goal.** Separate genuine width geometry from the fact that the main study
+holds `σ_prior` fixed as width grows. Under NTK parameterisation the prior
+scales as `σ_prior ∝ 1/√fan_in`.
+
+**Ran.** `experiments/q3_ntk_scaling.py`: widths 16/32/64, Adam 4000 steps,
+seed 3. Two regimes:
+
+```
+fixed : σ_prior = 0.2
+ntk   : σ_prior = 0.2 * sqrt(16 / w)
+```
+
+**Result.** [measured]
+
+```
+regime  w    σ       κ        α*        fit/sig   rank   PR     cov2    PPC
+fixed   16   0.200   74.59    1.80e-4   0.007     13     3.91   0.20    108.3
+fixed   32   0.200   103.18   9.39e-5   0.006     13     3.38   0.21    215.8
+fixed   64   0.200   171.04   3.42e-5   0.005     12     3.76   0.10    533.1
+ntk     16   0.200   74.59    1.80e-4   0.007     13     3.91   0.20    108.3
+ntk     32   0.141   41.50    5.81e-4   0.008     13     3.80   0.06    43.1
+ntk     64   0.100   38.16    6.87e-4   0.018     12     4.19   0.15    32.4
+```
+
+**Interpretation.** [measured]
+
+- Under a fixed prior, `κ` grows 2.29× from width 16 to 64 and `α*` shrinks
+  5.3×. Under NTK scaling, `κ` **falls** 1.95× and then plateaus, while `α*`
+  grows 3.8×. The width trend in the original sweep was therefore a
+  prior-scaling effect, not a property of network geometry.
+- The qualitative failure does survive: in every one of the six runs `κ` is
+  38–171, `α*` is `3.4e-5`–`6.9e-4`, the PPC is 32–533, the 1st-order
+  covariance error is 1.00 and the 2nd-order error is 0.06–0.21. NTK
+  parameterisation makes the tangent model *less* wrong, not right.
+- The exponent remains 0.491–0.510 in both regimes, so the `√α` law is not a
+  fixed-prior artefact either.
+- Fit quality is 0.5–1.8% of signal, so the comparison is not confounded by
+  one regime fitting much worse.
+
+**Decision.** D014. Do not claim "`κ` grows with width"; claim "the validity
+failure is width-robust under NTK parameterisation".
+
+---
+
+### E013 — 2026-11-09 — Q4: the mechanism survives Fourier features
+
+**Goal.** Replace the tanh MLP with a Fourier-feature network and ask which
+findings are architecture-specific.
+
+**Ran.** `experiments/q4_fourier.py`: fixed random Fourier features
+`γ(x)=[sin(2πBx), cos(2πBx)]`, `B~N(0,scale²)`, followed by the same 16×16
+tanh MLP. PDE, prior (`σ_prior=0.2`), collocation grid and Adam budget are
+unchanged. Configurations: tanh baseline, 16/32 features, feature scale 1/2.
+
+**Result.** [measured]
+
+```
+arch      nf  scale  params  fit/sig   κ       α*        rank   PR     null share  cov2    PPC χ²/dof
+tanh      —   —      321     0.008     75.43   1.76e-4   13     3.80   0.99        0.22    115.9
+fourier   16  1.0    561     0.003     83.59   1.43e-4   37     6.09   0.97        0.28    3.74e4
+fourier   16  2.0    561     0.008     68.82   2.11e-4   67     9.27   0.97        0.33    5.36e5
+fourier   32  1.0    817     0.003     91.56   1.19e-4   42     7.50   0.98        0.22    1.37e5
+fourier   32  2.0    817     0.165     82.29   1.48e-4   74     10.76  0.95        0.34    1.46e6
+```
+
+**Interpretation.** [measured]
+
+- `κ` is 69–92 and `α*` is `1.2e-4`–`2.1e-4` across all Fourier variants,
+  compared with 75 and `1.76e-4` for tanh. The tangent-validity failure is not
+  specific to the tanh MLP.
+- `cov_err_1st = 1.00` and `cov_err_2nd` is 0.22–0.34 everywhere: the
+  second-order correction still repairs the covariance.
+- The null-space share is 0.95–0.98 and the first-order null response is
+  numerically zero: the mechanism survives.
+- Effective dimension is **architecture-sensitive**: rank rises 13 → 37–74 and
+  PR 3.8 → 6.1–10.8. "Set by task complexity" must be qualified to "at fixed
+  architecture and input representation"; the representation itself changes the
+  count.
+- The PPC is `3.7e4`–`1.5e6`, far worse than tanh's 116. This is not directly
+  comparable — at fixed weight `σ` a Fourier net has a different function-space
+  prior scale — but it is still `≫1`, and the null share is still high. The
+  prior pathology is amplified, not removed.
+
+**Decision.** D015. Report architecture sensitivity of the effective dimension
+and the PPC magnitude; do not present the tanh numbers as architecture-free.
+
+---
+
+### E014 — 2026-11-09 — Q11: the mechanism survives in 2D, and is stronger
+
+**Goal.** Test whether the findings are specific to the one-dimensional
+problem.
+
+**Ran.** `experiments/pde2d.py` + `experiments/q11_2d.py`:
+
+```
+-Δu = √2 sin(kπx) sin(kπy),   u=0 on the boundary,
+u   = √2 sin(kπx) sin(kπy) / (2(kπ)²)
+```
+
+on `[0,1]²`, tanh MLP 16×16 (337 parameters), 24×24 interior grid + 48 points
+per edge (768 residual rows), Adam 3000 warm-up + L-BFGS 3000, seed 3.
+Modes `k=1,2,4`; collocation sweep at `k=2` over `n_int=16,20,24`.
+
+*Note the Laplacian bug found while building this.* The first implementation
+computed `grad(sum(du), x)` and summed the two components, which adds the mixed
+derivative `2∂²u/∂x∂y` to the diagonal. The exact solution's residual was
+`13.4σ_pde`, not zero, and the network could never fit. The fix differentiates
+each component separately and takes the matching diagonal. All Q11 numbers
+below are post-fix.
+
+**Result.** [measured]
+
+```
+k   fit/sig   rank/params   PR     decay   κ       α*        τ1      τ2     cov2   null share   PPC
+1   0.038     69/337        5.59   0.738   384.21  6.77e-6   347.6   135.9  0.04   0.88         933.1
+2   0.132     99/337        8.63   0.816   350.51  8.14e-6   376.0   119.0  0.10   0.81         1176.0
+4   1.632     187/337       16.28  0.880   343.00  8.50e-6   373.0   102.7  0.11   0.54         2151.5
+```
+
+(`cov_err_1st = 1.00` in all three; `k=4` is underfit at 163% of signal.)
+
+Collocation sweep at `k=2`:
+
+```
+n_int  rows  fit/sig   rank   PR
+16     448   0.452     91     7.25
+20     592   0.191     108    7.74
+24     768   0.132     99     8.63
+```
+
+**Interpretation.** [measured]
+
+- **Null space persists.** For the two resolved modes, rank is 69–99 of 337
+  parameters and 81–88% of the squared function change comes from
+  `null(J_res)`. The first-order null response is `3e-8`–`8e-8`, i.e. zero to
+  numerical precision.
+- **Second order still fixes the covariance.** `cov_err_1st = 1.00`,
+  `cov_err_2nd = 0.04–0.11`. The correction is not a 1D artefact.
+- **The tangent failure is stronger in 2D.** `κ` is 343–384 (vs 55–76 in 1D),
+  `α* ≈ 7–8×10⁻⁶` (vs `2–3×10⁻⁴`), and the PPC is 933–1176 (vs 58–119). The
+  exponent is still `0.494–0.499`.
+- **Effective dimension grows with complexity, but is not collocation-free.**
+  Rank 69 → 99 and PR 5.59 → 8.63 from `k=1` to `k=2`. Over a 1.7× change in
+  residual rows, rank moves 91 → 108 → 99 and PR 7.25 → 8.63; that is not
+  scaling with the row count, but it is also not flat. The sweep is confounded
+  by fit quality (0.45 → 0.13), so the honest statement is "rank does not track
+  collocation count, but the 2D sweep is not clean enough to claim
+  independence".
+- **`k=4` is capacity-limited.** At 163% of signal the rank 187 and null share
+  0.54 are not asymptotic; do not use them as the high-complexity end of a law.
+  The 2D complexity claim rests on the two resolved modes plus the 1D sweep.
+
+**Decision.** D016. Report 2D as confirmatory for the null space, second order
+and validity failure; report the complexity trend as two resolved points with an
+explicit capacity caveat.
+
+---
+
+### E015 — 2026-11-09 — Consolidation, figures, and full audit after Q2–Q11
+
+**Goal.** Fold Q2–Q11 into one claim set and prove the whole thing still
+reproduces from the documented commands.
+
+**Docs.** Claim ledger: C9/C10/C11 moved `OPEN → SUPPORTED`; C21–C24 added for
+the four robustness axes; C3 evidence changed from a single slope to
+0.490–0.515. Decisions D013–D016 recorded. Snapshot, open questions, artefact
+index, reproduction commands and standing caveats rewritten. `ROADMAP.md`,
+`NOTES.md §3.14`, and the README status section carry the same numbers.
+
+**Figures.** `make_figures.py` now writes `fig6_robustness.png` (Q2 κ by
+seed/optimiser, Q3 width under both prior scalings, Q4 architecture, Q11 2D).
+Two defects were fixed while checking the output: the Q4 panel used bars on a
+log axis (misleading zero baseline) and is now a scatter; the Q11 panel plotted
+the underfit `k=4` point as asymptotic, and now draws it open with an explicit
+"underfit" label.
+
+**Audit fix.** `reproduce_all.py` used to snapshot and diff *every* `*.json` in
+`results/`, which would have swept its own report files into the baseline. It
+now restricts to the 12 documented experiment outputs, treats `/config` and
+`/provenance` as metadata (reported, not failing, matching
+`compare_results.py`), and accepts `--compare-only`. Decision D017.
+
+**Result.** [measured]
+
+```
+15/15 commands exit 0
+12/12 expected outputs MATCH, every numeric leaf rel 0.00e+00
+metadata-only drift: 27 keys (config/provenance only)
+verify_worklog.py: 140/140 checks
+```
+
+Full run 372 s; total audit 968 s. The metadata drift is expected: the baseline
+predates the D012 provenance fix, and the current `study_results.json` correctly
+advertises the documented full-run config (`datasets=30`, `workers=16`,
+`skip=[]`) rather than an earlier partial invocation. No measured number moved.
+
+**Decision.** D017.
+
+---
+
 ## 6. Artefact index
 
 | Path | Contents |
@@ -768,15 +1037,20 @@ the gate, not a one-off.
 | `experiments/results/repro_logs/` | Per-command stdout from the audit |
 | `experiments/results/repro_summary.json` | Audit summary: exit codes, timings, leaf-by-leaf diff |
 | `experiments/results/compare_report.json` | Clean expected-output diff |
-| `experiments/core.py` | MLP, PINN trainer, GGN/Laplace, Jacobians, nonlinear sampling, `τ` |
+| `experiments/core.py` | MLP, Fourier-feature MLP, PINN trainer (Adam / L-BFGS / both), GGN/Laplace, Jacobians, nonlinear sampling, `τ`, generic push-forward/spectrum/κ utilities |
 | `experiments/run_study.py` | Parts A–E, CLI-configurable |
-| `experiments/make_figures.py` | `fig1`–`fig4` from JSON |
+| `experiments/make_figures.py` | `fig1`–`fig6` from JSON |
 | `experiments/summarise.py` | Console summary, fits the exponent |
 | `experiments/second_order.py` | Q1: 1st vs 2nd order push-forward, null-space split, rank grid, calibration |
 | `experiments/diag_rank.py` | Jacobian spectrum: decay rate, participation ratio, tolerance sensitivity |
 | `experiments/q7_complexity.py` | Q7: effective dimension vs spatial frequency of the field |
 | `experiments/q8_function_prior.py` | Q8: H¹ prior (no effect), null-space overlap, oracle positive control |
-| `experiments/verify_worklog.py` | Cross-checks every number quoted here against the JSON (68/68 pass) |
+| `experiments/q2_seeds.py` | Q2: 5 seeds × {Adam, L-BFGS} |
+| `experiments/q3_ntk_scaling.py` | Q3: fixed prior vs NTK parameterisation, widths 16/32/64 |
+| `experiments/q4_fourier.py` | Q4: tanh MLP vs Fourier-feature MLP |
+| `experiments/pde2d.py` | 2D Poisson problem (`-Δu = f`, Dirichlet) and trainer |
+| `experiments/q11_2d.py` | Q11: 2D mode sweep and collocation sweep |
+| `experiments/verify_worklog.py` | Cross-checks every number quoted here against the JSON (140/140 pass) |
 | `experiments/results/study_results.json` | A, B, C, D(`σ_y=0.01`), E; `provenance` records the invocation |
 | `experiments/results/study_results_sigmay001.json` | D at `σ_y=0.001` |
 | `experiments/results/study_results_sigmay01.json` | **stale duplicate** of the current full run; not regenerated, do not use |
@@ -786,11 +1060,16 @@ the gate, not a one-off.
 | `experiments/results/q7_w32.json` | `k`=4/8/16 at width 32 |
 | `experiments/results/q7_w64.json` | `k`=8/16 at width 64 |
 | `experiments/results/q8_function_prior.json` | λ sweep, null-space overlap, oracle PPC, oracle calibration |
+| `experiments/results/q2_seeds.json` | 10 runs (5 seeds × 2 optimisers): κ, α*, spectrum, cov error, PPC |
+| `experiments/results/q3_ntk_scaling.json` | Widths 16/32/64 × {fixed, NTK} prior |
+| `experiments/results/q4_fourier.json` | tanh + 4 Fourier configurations |
+| `experiments/results/q11_2d.json` | 2D modes `k`=1/2/4 and collocation sweep |
 | `experiments/results/fig1_validity_radius.png` | `τ(α)` with fitted exponent; covariance error |
 | `experiments/results/fig2_contraction.png` | `τ` and std ratios vs prior |
 | `experiments/results/fig3_reliability.png` | Coverage vs nominal |
 | `experiments/results/fig4_ppc.png` | Residual PPC vs posterior scale |
 | `experiments/results/fig5_second_order.png` | `τ_k` slopes, covariance error, Jacobian spectrum |
+| `experiments/results/fig6_robustness.png` | Q2 κ by seed/optimiser, Q3 width/prior, Q4 architecture, Q11 2D |
 
 ---
 
@@ -798,6 +1077,10 @@ the gate, not a one-off.
 
 ```bash
 pip install torch numpy matplotlib
+
+# full audit: snapshot, run every command below, diff every numeric leaf
+python experiments/reproduce_all.py
+python experiments/compare_results.py
 
 # smoke test (~2 min)
 python experiments/run_study.py --quick
@@ -826,6 +1109,23 @@ python experiments/q7_complexity.py --modes 8 16 --width 64 --steps 8000 --out q
 # Q8: function-space prior / oracle control (~5 min)
 python experiments/q8_function_prior.py --steps 2500 --n-int 120 --workers 10 --datasets 12
 
+# Q2: 5 seeds × 2 optimisers (~30 s)
+python experiments/q2_seeds.py --seeds 0 1 2 3 4 --optimizers adam lbfgs \
+    --steps 2500 --lbfgs-iters 1000 --workers 5
+
+# Q3: fixed prior vs NTK parameterisation (~80 s)
+python experiments/q3_ntk_scaling.py --widths 16 32 64 --regimes fixed ntk \
+    --steps 4000 --workers 3
+
+# Q4: Fourier-feature architecture (~35 s)
+python experiments/q4_fourier.py --steps 2500 --workers 5
+
+# Q11: 2D Poisson (~85 s)
+python experiments/q11_2d.py --modes 1 2 4 --n-int 24 --n-bc 48 \
+    --steps 3000 --lbfgs-iters 3000 --optimizer adam+lbfgs --workers 3 \
+    --colloc-nints 16 20 24
+
+python experiments/make_figures.py
 python experiments/verify_worklog.py
 ```
 
@@ -839,19 +1139,31 @@ float64, CPU only.
 Carry these into any draft. They are the difference between a paper and a
 retraction.
 
-1. **One PDE, one architecture family.** 1D Poisson, tanh MLP. Not a law.
-2. **`σ_prior` is held fixed across widths**, which is not NTK
-   parameterisation and flatters the width trend (Q3).
-3. **One seed per configuration.** No error bars anywhere (Q2).
+1. **Still synthetic and low-dimensional.** 1D and 2D Poisson, tanh and
+   Fourier-feature MLPs. Q11 shows the mechanism strengthens in 2D, but nothing
+   here is a general law for nonlinear PDEs or high-dimensional fields.
+2. **The width trend is prior-dependent.** Under a fixed prior `κ` grows with
+   width; under NTK scaling it falls. Quote the NTK result and do not present
+   the fixed-prior trend as geometry (Q3, D014).
+3. **Seeds and optimisers are covered at one configuration.** Q2 varies seed
+   and optimiser at the nominal 1D config only. `κ` is stable there, but there
+   are no error bars across seeds at the 2D or Fourier configurations.
 4. **The GGN is not the Hessian.** All posteriors here are Gauss–Newton
    approximations. Say so.
 5. **"Calibrated" means frequentist coverage on synthetic data**, not Bayesian
    calibration and not real-detector behaviour.
 6. **No gravitational-wave content.** None. A 1D Poisson result does not
    transfer because it sounds like LIGO.
-7. **The Q7 large-complexity points are not fully fit.** `k=8` is at 10% and
-   `k=16` at 34% of signal amplitude, so the rank 48 for `k=16` is a lower
-   bound, not a measured asymptote.
+7. **The Q7 and Q11 large-complexity points are not fully fit.** Q7 `k=8` is at
+   10% and `k=16` at 34% of signal; Q11 `k=4` is at 163%. Those ranks are not
+   asymptotes and must not be used as the high-complexity end of a law.
 8. **The Q8 oracle prior is a control, not a method.** It projects onto
    `null(J_res)` computed at the MAP, i.e. it uses the data. It exists to
    localise the failure, and must never be presented as a usable prior.
+9. **Effective dimension is architecture- and representation-dependent.** The
+   tanh rank 13 and PR 3.8 are not universal: Fourier features give rank 37–74
+   and PR 6.1–10.8 (Q4, D015). The *mechanism* generalises; the *count* does not.
+10. **PPC magnitudes are not comparable across architectures at fixed weight
+    σ.** Fourier features change the function-space prior scale, so the
+    `10⁴`–`10⁶` PPCs should be read as "much greater than one", not as a
+    calibrated comparison with tanh's 116.

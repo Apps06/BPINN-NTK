@@ -228,8 +228,10 @@ This is the cleanest statement the project has produced so far:
 
 Caveat to state explicitly: this sweep holds `sigma_prior` fixed across
 widths. That is *not* the NTK parameterisation, where the prior variance is
-width-scaled. A width-scaled prior could in principle keep the network in the
-linear regime. This must be tested before the claim is written down as a law.
+width-scaled. **Q3 tested this (§3.14): under `σ ∝ 1/√fan-in` the width trend
+in `κ` reverses, so the growth here is a prior-scaling effect, but `κ` remains
+38–75 and the failure survives. Do not quote this fixed-prior trend as
+geometry.**
 
 ### 3.6 Part D is confounded — do not report it as calibration evidence
 
@@ -583,6 +585,60 @@ over-dispersion; it is *immunity* to the prior's main defect. The second-order
 width, which does see the null space, shrinks 10× and remains over-conservative
 (0.13 against a signal of 0.09).
 
+### 3.14 Robustness: seeds, optimisers, prior scaling, architecture, dimension
+
+Four checks were run to test whether §3.5–3.13 are one-configuration artefacts.
+Full records are in `q2_seeds.json`, `q3_ntk_scaling.json`, `q4_fourier.json`
+and `q11_2d.json`; the numbers below are all in `verify_worklog.py`.
+
+**Seeds and optimisers (Q2).** Five seeds × {Adam 2500, L-BFGS 1000} at the
+nominal config.
+
+| optimiser | `κ` median [min, max] | exponent | `α*` | rank | PR | cov2 | PPC |
+|---|---|---|---|---|---|---|---|
+| Adam | 64.86 [56.94, 76.40] | 0.489–0.493 | 1.7–3.1e-4 | 13–14 | 3.2–3.8 | 0.05–0.16 | 84–119 |
+| L-BFGS | 55.04 [54.22, 67.73] | 0.503–0.515 | 2.2–3.4e-4 | 11 | 3.44 | 0.07–0.15 | 58–74 |
+
+`κ` spans only 1.41× over all ten runs. The bare rank is optimiser-dependent
+(11 vs 13–14) while PR is not, confirming that the decay/PR description is the
+robust object.
+
+**NTK parameterisation (Q3).** With a fixed prior `κ` grows 74.6 → 103 → 171
+with width. With `σ_prior ∝ 1/√fan-in`, it *falls* 74.6 → 41.5 → 38.2 and
+`α*` grows 1.8e-4 → 6.9e-4. The width trend was prior scaling. The failure
+does not disappear: `κ` stays 38–75 and `α*` stays below `7e-4`.
+
+**Fourier architecture (Q4).** Fixed random features `[sin(2πBx),cos(2πBx)]`
+followed by the same tanh MLP. `κ` is 68.8–91.6, null share 0.95–0.98, and
+second-order covariance error 0.22–0.34 — the mechanism is unchanged. But rank
+rises 13 → 37–74, PR 3.8 → 6.1–10.8, and the PPC rises from 116 to
+`3.7e4`–`1.5e6`. Effective dimension and PPC magnitude are architecture-
+sensitive; the mechanism is not. At fixed weight `σ` the function-space prior
+scale differs, so the PPC comparison is qualitative.
+
+**Two dimensions (Q11).** `-Δu = √2 sin(kπx) sin(kπy)` on `[0,1]²`, tanh 16×16,
+24×24 interior + 48/edge, Adam 3000 + L-BFGS 3000.
+
+| `k` | fit/sig | rank/params | PR | `κ` | `α*` | null share | cov2 | PPC |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0.038 | 69/337 | 5.59 | 384.2 | 6.8e-6 | 0.88 | 0.04 | 933 |
+| 2 | 0.132 | 99/337 | 8.63 | 350.5 | 8.1e-6 | 0.81 | 0.10 | 1176 |
+| 4 | 1.632 | 187/337 | 16.28 | 343.0 | 8.5e-6 | 0.54 | 0.11 | 2152 |
+
+The null space, the zero first-order null response (`< 1e-7`), and the
+second-order covariance repair all survive. The tangent failure is *stronger*
+in 2D (`κ` ~350 vs 55–76 in 1D). Rank grows with `k`, but the collocation sweep
+(rows 448/592/768 → rank 91/108/99) is confounded by fit quality and does not
+show clean row-count scaling. `k=4` is underfit and is not an asymptotic point.
+
+**What survives, what does not.**
+
+- Survives: the `√α` law and its exponent; `κ ≫ 1` at good fit; the null-space
+  mechanism; second-order covariance repair; the impossibility result for
+  first-order Gaussian priors.
+- Does not survive as stated: "`κ` grows with width" (prior scaling), and
+  "the effective dimension is ~13" (architecture-dependent count).
+
 ## 4. Framing that survives review
 
 The kill criterion that mattered was #2, and it fired. The nonlinear and
@@ -633,15 +689,20 @@ What is **not** supported and must be cut from any draft:
 - any gravitational-wave claim whatsoever. That is still a 1D Poisson problem.
 
 Remaining kill criteria:
-1. `kappa` must be stable across seeds and optimisers, not just architectures.
-2. The `sqrt(alpha)` law must hold under NTK parameterisation (width-scaled
-   prior) before "for PINNs" is written. Currently `sigma_prior` is fixed
-   across widths, which flatters the result.
+1. ~~`kappa` must be stable across seeds and optimisers~~ — **tested (Q2):
+   survives, 1.41× spread.**
+2. ~~The `sqrt(alpha)` law must hold under NTK parameterisation~~ — **tested
+   (Q3): the exponent survives (0.491–0.510), and the width *trend* reverses,
+   so quote the NTK result, not the fixed-prior trend.**
 3. The paper is currently "diagnose + rule out the obvious fix". Q1 showed
    second order does not restore the PPC; §3.13 shows a Gaussian function-space
    prior cannot either. A methods claim needs a *valid* prior that reaches
    `null(J_res)` (Q9), or the paper must be framed as a diagnostic/impossibility
    result. That framing is defensible; a methods framing is not yet earned.
+4. ~~The result may be architecture- or dimension-specific~~ — **tested (Q4,
+   Q11): both survive. Effective dimension and PPC magnitude are
+   architecture-sensitive (§3.14), so the *count* cannot be quoted as a
+   universal constant.**
 
 
 ---

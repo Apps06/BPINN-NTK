@@ -21,4 +21,4 @@ PART D - calibration over 20 noisy datasets (sigma_y=0.001)
     tau=712.3  fit=7.7e-04  nl_sd/sig=3.27
 
 
-saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\study_results_sigmay001.json   (73s)
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\study_results_sigmay001.json   (82s)  parts=['part_d']

@@ -12,7 +12,7 @@
     "workers": 5,
     "out": "q7_w32.json"
   },
-  "runtime_s": 16.528845071792603,
+  "runtime_s": 15.743324756622314,
   "rows": [
     {
       "mode": 4,

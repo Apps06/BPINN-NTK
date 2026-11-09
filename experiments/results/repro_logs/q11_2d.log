@@ -1,0 +1,13 @@
+==============================================================================
+Q11 - 2D Poisson
+==============================================================================
+  k=1  rows= 768  fit/sig=  0.038  rank= 69/ 337  PR= 5.59  decay=0.738  kappa= 384.21  a*=6.77e-06  cov1= 1.00  cov2= 0.04  null=0.88  PPC=  933.1
+  k=2  rows= 768  fit/sig=  0.132  rank= 99/ 337  PR= 8.63  decay=0.816  kappa= 350.51  a*=8.14e-06  cov1= 1.00  cov2= 0.10  null=0.81  PPC= 1176.0
+  k=4  rows= 768  fit/sig=  1.632  rank=187/ 337  PR=16.28  decay=0.880  kappa= 343.00  a*=8.50e-06  cov1= 1.00  cov2= 0.11  null=0.54  PPC= 2151.5
+
+  collocation sweep at k=2
+    n_int=16  rows= 448  fit/sig=  0.452  rank= 91  PR= 7.25  decay=0.798
+    n_int=20  rows= 592  fit/sig=  0.191  rank=108  PR= 7.74  decay=0.805
+    n_int=24  rows= 768  fit/sig=  0.132  rank= 99  PR= 8.63  decay=0.816
+
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q11_2d.json  (73s)
