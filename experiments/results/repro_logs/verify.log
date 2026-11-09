@@ -1,0 +1,70 @@
+PASS E002 equivalence error ~1.13e-11: got 1.13149e-11, want 1.131e-11
+PASS E002 raw NTK gap: got 0.999998, want 1
+PASS E004 tau sp=0.1 w16: got 17.6358, want 17.636
+PASS E004 tau sp=1.0 w16: got 781.328, want 781.328
+PASS E004 tau sp=0.1 w32: got 31.0218, want 31.022
+PASS E004 fit sp=0.01 w16: got 0.237572, want 0.24
+PASS E006 tau alpha=1: got 74.4332, want 74.43
+PASS E006 tau alpha=1e-3: got 2.51904, want 2.519
+PASS E005 chi2 alpha=1: got 108.902, want 109
+PASS E005 frac>10 alpha=1: got 0.98, want 0.98
+PASS E005 chi2 alpha=1e-3: got 0.0801466, want 0.08
+PASS E004 D cov95 sp=0.2 laplace: got 0.944715, want 0.945
+PASS E004 D width95 sp=0.2 laplace: got 0.0403817, want 0.04
+PASS E005 low cov95 sp=0.05: got 0.908537, want 0.909
+PASS E005 low cov95 sp=0.2: got 0.929268, want 0.929
+PASS E005 low nl width sp=0.2: got 1.14127, want 1.141
+PASS E007 tau1 sp=0.2 a=1: got 68.5846, want 68.58
+PASS E007 tau2 sp=0.2 a=1: got 25.4565, want 25.46
+PASS E007 cov_err1 sp=0.2 a=1: got 0.999853, want 1
+PASS E007 cov_err2 sp=0.2 a=1: got 0.237526, want 0.238
+PASS E007 sd2/signal sp=0.2 a=1: got 3.90055, want 3.9
+PASS E007 sd_exact/signal sp=0.2 a=1: got 3.52494, want 3.52
+PASS E007 sd1/signal sp=0.2 a=1: got 0.0478189, want 0.0478
+PASS E007 tau2 decade ratio 1: got 10.0083, want 10
+PASS E007 tau2 decade ratio 2: got 9.70548, want 9.7
+PASS E007 |Df| null sp=0.2: got 1.5528, want 1.553
+PASS E007 |Df| row sp=0.2: got 0.269864, want 0.27
+PASS E007 |Jd| null sp=0.2 is 0: got 2.07993e-15, want 0
+PASS E007 null-space share of |Df|^2 ~ 0.97: got 0.970682, want 0.971
+PASS E007 cov50 1st: got 0.489024, want 0.489
+PASS E007 cov80 1st: got 0.8, want 0.8
+PASS E007 cov95 1st: got 0.930488, want 0.93
+PASS E007 cov95 2nd: got 1, want 1
+PASS E007 width95 1st: got 0.00418539, want 0.0042
+PASS E007 width95 2nd: got 1.29056, want 1.2906
+PASS E007 rank in 13-14 for all 9 (width,n_int): got 13, want 13
+PASS E007 decay/index seed3: got 0.212314, want 0.21
+PASS E007 participation ratio 3.3-3.8: got 3.80395, want 3.3
+PASS E007 s[20]/s0 seed3: got 3.0619e-15, want 3.06e-15
+PASS E007 init decay/index: got 0.136241, want 0.14
+PASS E008 k=1 rank: got 16, want 16
+PASS E008 k=4 rank: got 22, want 22
+PASS E008 k=1 PR: got 4.25546, want 4.26
+PASS E008 k=4 PR: got 5.82216, want 5.82
+PASS E008 k=4 fit/signal: got 0.0868979, want 0.087
+PASS E008 width independence: k=4 w32 rank: got 22, want 22
+PASS E008 k=8 w64 rank: got 29, want 29
+PASS E008 k=8 w64 PR: got 8.73974, want 8.74
+PASS E008 k=16 w64 rank: got 48, want 48
+PASS E008 k=16 w64 PR: got 12.4293, want 12.43
+PASS E008 k=16 w64 fit/signal: got 0.335986, want 0.336
+PASS E008 rank monotone in k (1<2<4): got 22, want 22
+PASS E009 H1 lam=0 PPC: got 108.902, want 108.9
+PASS E009 H1 lam=1000 PPC: got 334.714, want 334.7
+PASS E009 H1 lam=0 trace Sigma: got 12.5742, want 12.5742
+PASS E009 H1 lam=1000 trace Sigma: got 12.5654, want 12.5654
+PASS E009 prior energy in null < 1e-13 for u,u',u'': got 1.61528e-16, want 1e-13
+PASS E009 oracle lam=0 PPC: got 108.902, want 108.9
+PASS E009 oracle lam=100 PPC: got 3.87556, want 3.876
+PASS E009 oracle lam=1000 PPC: got 3.40779, want 3.408
+PASS E009 oracle lam=100 null_share: got 0.0126421, want 0.0126
+PASS E009 oracle lam=1000 sd/baseline: got 0.102108, want 0.102
+PASS E009 oracle cal lam=0 1st cov95: got 0.939024, want 0.939
+PASS E009 oracle cal lam=100 1st cov95: got 0.936992, want 0.937
+PASS E009 oracle cal 1st width invariant (lam=0): got 0.00418236, want 0.0042
+PASS E009 oracle cal 1st width invariant (lam=100): got 0.00418213, want 0.0042
+PASS E009 oracle cal lam=0 2nd width95: got 1.28269, want 1.2827
+PASS E009 oracle cal lam=100 2nd width95: got 0.131162, want 0.1312
+
+68/68 checks passed

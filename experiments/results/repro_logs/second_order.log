@@ -1,0 +1,42 @@
+
+==============================================================================
+Q1a - second-order push-forward and the null-space mechanism
+==============================================================================
+  sp=0.05  a=0.01    rank= 16/321 tau1=   0.45 tau2=  0.004 coverr1=     0.25 coverr2=  0.000 sd1/sig= 0.00 sd2/sig=  0.01 sd_ex/sig=  0.01
+  sp=0.05  a=0.1     rank= 16/321 tau1=   1.41 tau2=  0.045 coverr1=     0.75 coverr2=  0.003 sd1/sig= 0.02 sd2/sig=  0.03 sd_ex/sig=  0.03
+  sp=0.05  a=1       rank= 16/321 tau1=   4.45 tau2=  0.450 coverr1=     0.97 coverr2=  0.019 sd1/sig= 0.05 sd2/sig=  0.23 sd_ex/sig=  0.23
+  sp=0.2   a=0.01    rank= 19/321 tau1=   7.56 tau2=  0.262 coverr1=     0.99 coverr2=  0.001 sd1/sig= 0.00 sd2/sig=  0.04 sd_ex/sig=  0.04
+  sp=0.2   a=0.1     rank= 19/321 tau1=  23.66 tau2=  2.623 coverr1=     1.00 coverr2=  0.020 sd1/sig= 0.02 sd2/sig=  0.39 sd_ex/sig=  0.39
+  sp=0.2   a=1       rank= 19/321 tau1=  68.58 tau2= 25.457 coverr1=     1.00 coverr2=  0.238 sd1/sig= 0.05 sd2/sig=  3.90 sd_ex/sig=  3.52
+
+==============================================================================
+Q1b - where does the function change come from?
+==============================================================================
+  delta split into row(J) and null(J); f* shift measured separately
+  sp=0.05  rank= 16 null=305  |Df| row=0.0317 null=0.0999  |Jd| row=0.0241 null=3.36e-16
+  sp=0.2   rank= 19 null=302  |Df| row=0.2699 null=1.5528  |Jd| row=0.0242 null=2.08e-15
+
+==============================================================================
+Q1c - calibration of 1st vs 2nd order (sigma_y=0.001)
+==============================================================================
+    ... 5/20
+    ... 10/20
+    ... 15/20
+    ... 20/20
+  1st order  cov50=0.489 cov80=0.800 cov95=0.930 width95=0.0042 nll=-5.39
+  2nd order  cov50=1.000 cov80=1.000 cov95=1.000 width95=1.2906 nll=-0.19
+
+==============================================================================
+Q1d - how many directions do the data actually constrain?
+==============================================================================
+  width=  8 n_int=  60 rows=  62 params=   97 rank= 14 (tol1e-6:  11) null=   83 fit=6.6e-04
+  width=  8 n_int= 120 rows= 122 params=   97 rank= 14 (tol1e-6:  11) null=   83 fit=5.9e-04
+  width=  8 n_int= 300 rows= 302 params=   97 rank= 14 (tol1e-6:  11) null=   83 fit=8.7e-04
+  width= 16 n_int=  60 rows=  62 params=  321 rank= 13 (tol1e-6:  11) null=  308 fit=6.6e-04
+  width= 16 n_int= 120 rows= 122 params=  321 rank= 13 (tol1e-6:  11) null=  308 fit=7.6e-04
+  width= 16 n_int= 300 rows= 302 params=  321 rank= 14 (tol1e-6:  11) null=  307 fit=9.2e-04
+  width= 32 n_int=  60 rows=  62 params= 1153 rank= 13 (tol1e-6:  11) null= 1140 fit=4.6e-04
+  width= 32 n_int= 120 rows= 122 params= 1153 rank= 13 (tol1e-6:  11) null= 1140 fit=6.1e-04
+  width= 32 n_int= 300 rows= 302 params= 1153 rank= 14 (tol1e-6:  12) null= 1139 fit=5.7e-04
+
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\second_order_results.json   (76s)

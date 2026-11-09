@@ -1,0 +1,24 @@
+
+==========================================================================
+PART D - calibration over 20 noisy datasets (sigma_y=0.001)
+==========================================================================
+    ... 5/20
+    ... 10/20
+    ... 15/20
+    ... 20/20
+  sp=0.05   laplace    cov50=0.454 cov80=0.740 cov95=0.909 width95=0.004 nll= -5.26
+  sp=0.05   nonlinear  cov50=1.000 cov80=1.000 cov95=1.000 width95=0.076 nll= -3.02
+  sp=0.05   raw_ntk    cov50=1.000 cov80=1.000 cov95=1.000 width95=9.877 nll=  1.84
+    tau=49.2  fit=1.4e-03  nl_sd/sig=0.22
+
+    ... 5/20
+    ... 10/20
+    ... 15/20
+    ... 20/20
+  sp=0.2    laplace    cov50=0.491 cov80=0.802 cov95=0.929 width95=0.004 nll= -5.39
+  sp=0.2    nonlinear  cov50=1.000 cov80=1.000 cov95=1.000 width95=1.141 nll= -0.31
+  sp=0.2    raw_ntk    cov50=1.000 cov80=1.000 cov95=1.000 width95=10.351 nll=  1.88
+    tau=712.3  fit=7.7e-04  nl_sd/sig=3.27
+
+
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\study_results_sigmay001.json   (73s)

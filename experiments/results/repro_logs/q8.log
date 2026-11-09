@@ -1,0 +1,34 @@
+
+==============================================================================
+Q8a - H^1 function-space prior: lambda sweep
+==============================================================================
+  lam=0         fit=7.6e-04 chi2/dof=     108.9 frac>10=0.98 tr(Sigma)=12.5742
+  lam=1         fit=6.9e-04 chi2/dof=     109.4 frac>10=0.99 tr(Sigma)=12.5738
+  lam=10        fit=7.3e-03 chi2/dof=     118.5 frac>10=0.98 tr(Sigma)=12.572
+  lam=100       fit=4.9e-02 chi2/dof=     184.6 frac>10=1.00 tr(Sigma)=12.5697
+  lam=1000      fit=1.1e-01 chi2/dof=     334.7 frac>10=1.00 tr(Sigma)=12.5654
+
+==============================================================================
+Q8b - fraction of function-space prior energy inside null(J_res)
+==============================================================================
+  field=u   rank(J_res)= 13  energy in null = 1.748e-22
+  field=u'  rank(J_res)= 13  energy in null = 1.703e-19
+  field=u'' rank(J_res)= 13  energy in null = 1.615e-16
+
+==============================================================================
+Q8c - positive control: oracle prior on null(J_res) (NOT a valid prior)
+==============================================================================
+  lam=0        sd/baseline=1.000 chi2/dof=    108.9 frac>10=0.98 null_share=0.99
+  lam=10       sd/baseline=0.326 chi2/dof=     5.34 frac>10=0.12 null_share=0.53
+  lam=100      sd/baseline=0.147 chi2/dof=    3.876 frac>10=0.09 null_share=0.01
+  lam=1000     sd/baseline=0.102 chi2/dof=    3.408 frac>10=0.09 null_share=0.00
+
+==============================================================================
+Q8d - calibration under the oracle prior (sigma_y=0.001)
+==============================================================================
+  lam=0       1st cov50=0.514 cov80=0.813 cov95=0.939 width95=0.0042
+  lam=0       2nd cov50=1.000 cov80=1.000 cov95=1.000 width95=1.2827
+  lam=100     1st cov50=0.516 cov80=0.813 cov95=0.937 width95=0.0042
+  lam=100     2nd cov50=0.992 cov80=1.000 cov95=1.000 width95=0.1312
+
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q8_function_prior.json  (97s)

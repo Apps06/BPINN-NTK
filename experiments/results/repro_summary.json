@@ -1,0 +1,293 @@
+{
+  "commands": [
+    {
+      "name": "quick",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/run_study.py",
+        "--quick"
+      ],
+      "returncode": 0,
+      "seconds": 46.6
+    },
+    {
+      "name": "full",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/run_study.py",
+        "--steps",
+        "2500",
+        "--n-int",
+        "120",
+        "--datasets",
+        "30",
+        "--workers",
+        "16"
+      ],
+      "returncode": 0,
+      "seconds": 204.2
+    },
+    {
+      "name": "sigma_y_0.001",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/run_study.py",
+        "--skip",
+        "a",
+        "b",
+        "c",
+        "e",
+        "--out",
+        "study_results_sigmay001.json",
+        "--datasets",
+        "20",
+        "--calib-priors",
+        "0.05",
+        "0.2",
+        "--sigma-y",
+        "0.001",
+        "--steps",
+        "2500",
+        "--n-int",
+        "120"
+      ],
+      "returncode": 0,
+      "seconds": 75.6
+    },
+    {
+      "name": "second_order",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/second_order.py",
+        "--steps",
+        "2500",
+        "--n-int",
+        "120",
+        "--workers",
+        "12",
+        "--datasets",
+        "20"
+      ],
+      "returncode": 0,
+      "seconds": 79.0
+    },
+    {
+      "name": "diag_rank",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/diag_rank.py"
+      ],
+      "returncode": 0,
+      "seconds": 18.4
+    },
+    {
+      "name": "q7_k",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/q7_complexity.py",
+        "--modes",
+        "1",
+        "2",
+        "4",
+        "8",
+        "16",
+        "--n-int",
+        "240"
+      ],
+      "returncode": 0,
+      "seconds": 17.2
+    },
+    {
+      "name": "q7_w32",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/q7_complexity.py",
+        "--modes",
+        "4",
+        "8",
+        "16",
+        "--width",
+        "32",
+        "--steps",
+        "4000",
+        "--out",
+        "q7_w32.json"
+      ],
+      "returncode": 0,
+      "seconds": 19.5
+    },
+    {
+      "name": "q7_w64",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/q7_complexity.py",
+        "--modes",
+        "8",
+        "16",
+        "--width",
+        "64",
+        "--steps",
+        "8000",
+        "--out",
+        "q7_w64.json"
+      ],
+      "returncode": 0,
+      "seconds": 42.2
+    },
+    {
+      "name": "q8",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/q8_function_prior.py",
+        "--steps",
+        "2500",
+        "--n-int",
+        "120",
+        "--workers",
+        "10",
+        "--datasets",
+        "12"
+      ],
+      "returncode": 0,
+      "seconds": 100.4
+    },
+    {
+      "name": "figures",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/make_figures.py"
+      ],
+      "returncode": 0,
+      "seconds": 4.8
+    },
+    {
+      "name": "verify",
+      "cmd": [
+        "C:\\Python313\\python.exe",
+        "experiments/verify_worklog.py"
+      ],
+      "returncode": 0,
+      "seconds": 0.1
+    }
+  ],
+  "compare": {
+    "tolerance_rel": 1e-08,
+    "files": {
+      "diag_rank.json": {
+        "status": "match",
+        "numeric_leaves": 130,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "q7_complexity.json": {
+        "status": "DIFF",
+        "numeric_leaves": 70,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [
+          "/config/out"
+        ],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "q7_w32.json": {
+        "status": "match",
+        "numeric_leaves": 44,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "q7_w64.json": {
+        "status": "match",
+        "numeric_leaves": 31,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "q8_function_prior.json": {
+        "status": "match",
+        "numeric_leaves": 130,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "second_order_results.json": {
+        "status": "match",
+        "numeric_leaves": 255,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "study_results.json": {
+        "status": "DIFF",
+        "numeric_leaves": 255,
+        "worst_rel": 0.3333333333333333,
+        "worst_key": "/config/datasets",
+        "missing_in_new": [
+          "/config/skip[0]",
+          "/config/skip[1]",
+          "/config/skip[2]",
+          "/config/skip[3]"
+        ],
+        "extra_in_new": [],
+        "n_bad": 2,
+        "bad_examples": [
+          {
+            "key": "/config/datasets",
+            "baseline": 20,
+            "new": 30,
+            "rel": 0.3333333333333333
+          },
+          {
+            "key": "/config/workers",
+            "baseline": 21,
+            "new": 16,
+            "rel": 0.23809523809523808
+          }
+        ]
+      },
+      "study_results_sigmay001.json": {
+        "status": "match",
+        "numeric_leaves": 60,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "n_bad": 0,
+        "bad_examples": []
+      },
+      "study_results_sigmay01.json": {
+        "status": "match",
+        "numeric_leaves": 255,
+        "worst_rel": 0.0,
+        "worst_key": null,
+        "missing_in_new": [],
+        "extra_in_new": [],
+        "n_bad": 0,
+        "bad_examples": []
+      }
+    },
+    "failures": [
+      "q7_complexity.json",
+      "study_results.json"
+    ]
+  },
+  "total_seconds": 608.1
+}

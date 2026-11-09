@@ -1,0 +1,45 @@
+{
+  "config": {
+    "modes": [
+      8,
+      16
+    ],
+    "n_int": 240,
+    "width": 64,
+    "steps": 8000,
+    "seed": 3,
+    "workers": 5,
+    "out": "q7_w64.json"
+  },
+  "runtime_s": 59.1199471950531,
+  "rows": [
+    {
+      "mode": 8,
+      "n_int": 240,
+      "width": 64,
+      "n_params": 4353,
+      "signal_rms": 0.0015782192414426047,
+      "fit_max_err": 0.00016644738566774312,
+      "fit_over_signal": 0.10546531261119232,
+      "rank_1e8": 29,
+      "rank_1e4": 21,
+      "participation_ratio": 8.739742182595359,
+      "decay_per_index": 0.7314813817019451,
+      "tau": 167.52430162391414
+    },
+    {
+      "mode": 16,
+      "n_int": 240,
+      "width": 64,
+      "n_params": 4353,
+      "signal_rms": 0.00039455481036065117,
+      "fit_max_err": 0.00013256479785578735,
+      "fit_over_signal": 0.3359857600889815,
+      "rank_1e8": 48,
+      "rank_1e4": 32,
+      "participation_ratio": 12.429323575195218,
+      "decay_per_index": 0.8608085256440837,
+      "tau": 179.99726205592611
+    }
+  ]
+}

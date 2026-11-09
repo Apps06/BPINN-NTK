@@ -1,0 +1,89 @@
+{
+  "config": {
+    "modes": [
+      1,
+      2,
+      4,
+      8,
+      16
+    ],
+    "n_int": 240,
+    "width": 16,
+    "steps": 2500,
+    "seed": 3,
+    "workers": 5
+  },
+  "runtime_s": 47.664715051651,
+  "rows": [
+    {
+      "mode": 1,
+      "n_int": 240,
+      "width": 16,
+      "n_params": 321,
+      "signal_rms": 0.1010060314523267,
+      "fit_max_err": 0.0005279150490848927,
+      "fit_over_signal": 0.0052265695572255065,
+      "rank_1e8": 16,
+      "rank_1e4": 10,
+      "participation_ratio": 4.255455964174718,
+      "decay_per_index": 0.30037374137313594,
+      "tau": 62.3646587198064
+    },
+    {
+      "mode": 2,
+      "n_int": 240,
+      "width": 16,
+      "n_params": 321,
+      "signal_rms": 0.02525150786308167,
+      "fit_max_err": 0.0007565402948273137,
+      "fit_over_signal": 0.029960202730443447,
+      "rank_1e8": 17,
+      "rank_1e4": 12,
+      "participation_ratio": 4.40650951475395,
+      "decay_per_index": 0.3692066930472759,
+      "tau": 69.37765314565533
+    },
+    {
+      "mode": 4,
+      "n_int": 240,
+      "width": 16,
+      "n_params": 321,
+      "signal_rms": 0.006312876965770419,
+      "fit_max_err": 0.0005485756773736814,
+      "fit_over_signal": 0.08689788829216215,
+      "rank_1e8": 22,
+      "rank_1e4": 15,
+      "participation_ratio": 5.822162138574156,
+      "decay_per_index": 0.5415081788424281,
+      "tau": 72.86324512575476
+    },
+    {
+      "mode": 8,
+      "n_int": 240,
+      "width": 16,
+      "n_params": 321,
+      "signal_rms": 0.0015782192414426047,
+      "fit_max_err": 0.0009347173485027929,
+      "fit_over_signal": 0.5922607733817734,
+      "rank_1e8": 31,
+      "rank_1e4": 20,
+      "participation_ratio": 7.746967482460494,
+      "decay_per_index": 0.7222665558954429,
+      "tau": 62.25296964688518
+    },
+    {
+      "mode": 16,
+      "n_int": 240,
+      "width": 16,
+      "n_params": 321,
+      "signal_rms": 0.00039455481036065117,
+      "fit_max_err": 0.0018016275344295888,
+      "fit_over_signal": 4.566228790323892,
+      "rank_1e8": 33,
+      "rank_1e4": 20,
+      "participation_ratio": 4.640612136407006,
+      "decay_per_index": 0.6943526413217233,
+      "tau": 72.73870137016814
+    }
+  ]
+}

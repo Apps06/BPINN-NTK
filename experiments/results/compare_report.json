@@ -1,0 +1,117 @@
+[
+  {
+    "file": "study_results.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 255,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": [
+      [
+        "/config/datasets",
+        20,
+        30
+      ],
+      [
+        "/config/workers",
+        21,
+        16
+      ]
+    ]
+  },
+  {
+    "file": "study_results_sigmay001.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 60,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": []
+  },
+  {
+    "file": "second_order_results.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 255,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": []
+  },
+  {
+    "file": "diag_rank.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 130,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": []
+  },
+  {
+    "file": "q7_complexity.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 70,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": []
+  },
+  {
+    "file": "q7_w32.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 44,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": []
+  },
+  {
+    "file": "q7_w64.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 31,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": []
+  },
+  {
+    "file": "q8_function_prior.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 130,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": []
+  }
+]

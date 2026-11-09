@@ -1,0 +1,79 @@
+
+==========================================================================
+PART A - is Laplace == GP with a prior-scaled NTK?
+==========================================================================
+  params=321  max|u_pred-u_exact|=5.67e-04
+  ||K_laplace - K_gp(sigma^2 * NTK)|| / ||K_laplace|| = 1.131e-11
+  ||K_laplace - K_rawNTK|| / ||K_rawNTK||              = 1.000
+  -> same object to machine precision; raw NTK differs only by prior variance.
+
+==========================================================================
+PART B - does the tangent (first-order) push-forward hold?
+==========================================================================
+  signal RMS over test grid = 0.0902
+  (16, 16) sp=0.01    tau=    0.140  cov_err=      0.08  lin_sd/sig= 0.039  nl_sd/sig=   0.04  lin_sd/fiterr=   0.01  fit=2.4e-01
+  (16, 16) sp=0.03    tau=    1.346  cov_err=      3.05  lin_sd/sig= 0.045  nl_sd/sig=   0.09  lin_sd/fiterr=   0.28  fit=1.5e-02
+  (16, 16) sp=0.1     tau=   17.636  cov_err=    406.75  lin_sd/sig= 0.046  nl_sd/sig=   0.84  lin_sd/fiterr=   1.94  fit=2.1e-03
+  (16, 16) sp=0.3     tau=  149.263  cov_err=  25812.41  lin_sd/sig= 0.046  nl_sd/sig=   6.71  lin_sd/fiterr=   8.38  fit=4.9e-04
+  (16, 16) sp=1       tau=  781.328  cov_err= 816809.74  lin_sd/sig= 0.046  nl_sd/sig=  38.26  lin_sd/fiterr=  27.12  fit=1.5e-04
+  (32, 32) sp=0.01    tau=    0.212  cov_err=      0.01  lin_sd/sig= 0.040  nl_sd/sig=   0.04  lin_sd/fiterr=   0.01  fit=2.7e-01
+  (32, 32) sp=0.03    tau=    2.407  cov_err=      7.71  lin_sd/sig= 0.045  nl_sd/sig=   0.12  lin_sd/fiterr=   0.16  fit=2.5e-02
+  (32, 32) sp=0.1     tau=   31.022  cov_err=   1220.31  lin_sd/sig= 0.046  nl_sd/sig=   1.45  lin_sd/fiterr=   1.26  fit=3.3e-03
+  (32, 32) sp=0.3     tau=  223.767  cov_err=  65764.49  lin_sd/sig= 0.046  nl_sd/sig=  10.80  lin_sd/fiterr=  10.01  fit=4.1e-04
+  (32, 32) sp=1       tau= 1189.328  cov_err=1543056.17  lin_sd/sig= 0.046  nl_sd/sig=  53.29  lin_sd/fiterr=  42.99  fit=9.6e-05
+
+==========================================================================
+PART C - linearisation error vs posterior scale alpha
+==========================================================================
+  alpha=1e-06    tau=  0.0796  cov_err=     0.051
+  alpha=1e-05    tau=  0.2518  cov_err=     0.096
+  alpha=0.0001   tau=  0.7964  cov_err=     0.672
+  alpha=0.001    tau=  2.5190  cov_err=     6.656
+  alpha=0.01     tau=  7.9682  cov_err=    66.791
+  alpha=0.1      tau= 25.0819  cov_err=   654.679
+  alpha=1        tau= 74.4332  cov_err=  5624.169
+
+==========================================================================
+PART D - calibration over 30 noisy datasets (sigma_y=0.01)
+==========================================================================
+    ... 7/30
+    ... 14/30
+    ... 21/30
+    ... 28/30
+  sp=0.05   laplace    cov50=0.515 cov80=0.803 cov95=0.941 width95=0.040 nll= -3.17
+  sp=0.05   nonlinear  cov50=0.825 cov80=0.989 cov95=1.000 width95=0.082 nll= -2.82
+  sp=0.05   raw_ntk    cov50=1.000 cov80=1.000 cov95=1.000 width95=9.260 nll=  1.77
+    tau=7.1  fit=2.9e-03  nl_sd/sig=0.21
+
+    ... 7/30
+    ... 14/30
+    ... 21/30
+    ... 28/30
+  sp=0.2    laplace    cov50=0.517 cov80=0.805 cov95=0.945 width95=0.040 nll= -3.17
+  sp=0.2    nonlinear  cov50=1.000 cov80=1.000 cov95=1.000 width95=1.114 nll= -0.33
+  sp=0.2    raw_ntk    cov50=1.000 cov80=1.000 cov95=1.000 width95=10.541 nll=  1.90
+    tau=108.2  fit=2.4e-03  nl_sd/sig=3.15
+
+    ... 7/30
+    ... 14/30
+    ... 21/30
+    ... 28/30
+  sp=0.5    laplace    cov50=0.520 cov80=0.806 cov95=0.943 width95=0.040 nll= -3.17
+  sp=0.5    nonlinear  cov50=1.000 cov80=1.000 cov95=1.000 width95=5.231 nll=  1.21
+  sp=0.5    raw_ntk    cov50=1.000 cov80=1.000 cov95=1.000 width95=11.419 nll=  1.98
+    tau=513.4  fit=2.4e-03  nl_sd/sig=14.86
+
+
+==========================================================================
+PART E - posterior predictive check on the physics residual
+==========================================================================
+  weighted residual r ~ N(0, I) under the model, so a faithful posterior
+  must give E[||r||^2/dof] ~ 1.  >>1 means the Gaussian weight posterior
+  puts mass on parameters that violate the PDE.
+  alpha=0.0001   chi2/dof: map=0.0793 mean=   0.0794 median=   0.0794 frac>10=0.00
+  alpha=0.001    chi2/dof: map=0.0793 mean=   0.0801 median=   0.0801 frac>10=0.00
+  alpha=0.01     chi2/dof: map=0.0793 mean=   0.0991 median=   0.0957 frac>10=0.00
+  alpha=0.1      chi2/dof: map=0.0793 mean=     1.46 median=      1.1 frac>10=0.01
+  alpha=1        chi2/dof: map=0.0793 mean=      109 median=       73 frac>10=0.98
+
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\study_results.json   (201s)
