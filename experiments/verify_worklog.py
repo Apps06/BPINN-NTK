@@ -157,7 +157,7 @@ orc = {round(r["lam"], 10): r for r in q8["oracle"]}
 chk("E009 oracle lam=0 PPC", orc[0.0]["mean_chi2_per_dof"], 108.9, 0.01)
 chk("E009 oracle lam=100 PPC", orc[100.0]["mean_chi2_per_dof"], 3.876, 0.02)
 chk("E009 oracle lam=1000 PPC", orc[1000.0]["mean_chi2_per_dof"], 3.408, 0.02)
-chk("E009 oracle lam=100 null_share", orc[100.0]["null_share"], 0.01, 0.2)
+chk("E009 oracle lam=100 null_share", orc[100.0]["null_share"], 0.0126, 0.02)
 chk("E009 oracle lam=1000 sd/baseline", orc[1000.0]["sd_ratio_vs_baseline"], 0.102, 0.03)
 
 ocal = {round(r["lam"], 10): r for r in q8["oracle_calibration"]}

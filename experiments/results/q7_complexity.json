@@ -11,9 +11,10 @@
     "width": 16,
     "steps": 2500,
     "seed": 3,
-    "workers": 5
+    "workers": 5,
+    "out": "q7_complexity.json"
   },
-  "runtime_s": 47.664715051651,
+  "runtime_s": 14.417465209960938,
   "rows": [
     {
       "mode": 1,
