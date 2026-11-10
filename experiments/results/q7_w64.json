@@ -11,7 +11,7 @@
     "workers": 5,
     "out": "q7_w64.json"
   },
-  "runtime_s": 38.78782272338867,
+  "runtime_s": 67.12059283256531,
   "rows": [
     {
       "mode": 8,

@@ -39,4 +39,4 @@ Q1d - how many directions do the data actually constrain?
   width= 32 n_int= 120 rows= 122 params= 1153 rank= 13 (tol1e-6:  11) null= 1140 fit=6.1e-04
   width= 32 n_int= 300 rows= 302 params= 1153 rank= 14 (tol1e-6:  12) null= 1139 fit=5.7e-04
 
-saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\second_order_results.json   (81s)
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\second_order_results.json   (166s)

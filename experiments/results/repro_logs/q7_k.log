@@ -7,4 +7,4 @@ Q7 - effective dimension vs spatial complexity
   k= 8  fit/sig=  0.592  rank@1e-8= 31/ 321  PR= 7.75  decay=0.722  tau=   62.25
   k=16  fit/sig=  4.566  rank@1e-8= 33/ 321  PR= 4.64  decay=0.694  tau=   72.74
 
-saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q7_complexity.json  (13s)
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q7_complexity.json  (18s)

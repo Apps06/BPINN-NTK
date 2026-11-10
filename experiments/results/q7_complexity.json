@@ -14,7 +14,7 @@
     "workers": 5,
     "out": "q7_complexity.json"
   },
-  "runtime_s": 13.35494327545166,
+  "runtime_s": 17.68394422531128,
   "rows": [
     {
       "mode": 1,

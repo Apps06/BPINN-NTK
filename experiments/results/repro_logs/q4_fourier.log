@@ -7,4 +7,4 @@ Q4 - tanh MLP vs Fourier-feature MLP
   fourier nf=32 scale=1.0  p= 817  fit/sig=  0.003  rank=42  PR= 7.50  kappa=   91.56  a*=1.19e-04  cov1= 1.00  cov2= 0.22  null=0.98  PPC=137357.5
   fourier nf=32 scale=2.0  p= 817  fit/sig=  0.165  rank=74  PR=10.76  kappa=   82.29  a*=1.48e-04  cov1= 1.00  cov2= 0.34  null=0.95  PPC=1456138.5
 
-saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q4_fourier.json  (16s)
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q4_fourier.json  (42s)

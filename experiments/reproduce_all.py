@@ -46,6 +46,9 @@ EXPECTED_FILES = [
     "q3_ntk_scaling.json",
     "q4_fourier.json",
     "q11_2d.json",
+    "q9_non_gaussian.json",
+    "q9_2d.json",
+    "q6_scaling.json",
 ]
 
 COMMANDS = [
@@ -88,6 +91,13 @@ COMMANDS = [
                 "--steps", "3000", "--lbfgs-iters", "3000",
                 "--optimizer", "adam+lbfgs", "--workers", "3",
                 "--colloc-nints", "16", "20", "24"]),
+    ("q9_1d", [sys.executable, "experiments/q9_non_gaussian.py",
+               "--part", "all", "--workers", "10",
+               "--out", "q9_non_gaussian.json"]),
+    ("q9_2d", [sys.executable, "experiments/q9_2d.py",
+               "--workers", "4", "--out", "q9_2d.json"]),
+    ("q6_scaling", [sys.executable, "experiments/q6_scaling.py",
+                    "--workers", "10", "--out", "q6_scaling.json"]),
     ("figures", [sys.executable, "experiments/make_figures.py"]),
     ("verify", [sys.executable, "experiments/verify_worklog.py"]),
 ]

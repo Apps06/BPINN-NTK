@@ -297,6 +297,274 @@ def fig_robustness(q2, q3, q4, q11):
     plt.close(fig)
 
 
+def fig_q9_prior(q9, q9_2d):
+    """Q9: a valid data-independent prior reaches the null space, partially.
+
+    Panels:
+      A. PPC vs fit error for every prior (the trade-off).
+      B. 1st-order vs exact predictive width (the over-dispersion that remains).
+      C. prior vs posterior null/row variance ratio (what the prior actually
+         does to the null space).
+      D. 2D confirmation on the Q11 Poisson problem.
+    """
+    if not q9:
+        return
+
+    main = q9["main"]
+    cal = q9.get("calibration", {})
+
+    names = ["base", "u_prior", "H1_prior", "oracle", "insp1", "insp3",
+             "insp10", "insp_t4", "g2", "random", "iso012"]
+    pretty = {
+        "base": "base", "u_prior": r"$u$ prior", "H1_prior": r"$H^1$ prior",
+        "oracle": "oracle", "insp1": r"INSP $\lambda$=1",
+        "insp3": r"INSP $\lambda$=3", "insp10": r"INSP $\lambda$=10",
+        "insp_t4": r"Student-t INSP", "g2": "G2 inverse curvature",
+        "random": "random basis", "iso012": r"iso $\sigma_p$=0.12",
+    }
+    colour = {
+        "base": "#7f7f7f", "u_prior": "#9467bd", "H1_prior": "#c5b0d5",
+        "oracle": "#111111", "insp1": "#1f77b4", "insp3": "#1f77b4",
+        "insp10": "#1f77b4", "insp_t4": "#17becf", "g2": "#ff7f0e",
+        "random": "#d62728", "iso012": "#8c564b",
+    }
+    marker = {"oracle": "s", "g2": "^", "random": "D", "iso012": "v",
+              "u_prior": "P", "H1_prior": "X", "insp_t4": "*"}
+
+    fig, ax = plt.subplots(2, 2, figsize=(12.5, 9.5))
+
+    # A. PPC vs fit
+    for m in names:
+        r = main[m]["posterior"]
+        ax[0, 0].scatter(r["max_err"]["mean"], r["ppc"],
+                         s=90, color=colour[m], marker=marker.get(m, "o"),
+                         zorder=3)
+        ax[0, 0].annotate(pretty[m], (r["max_err"]["mean"], r["ppc"]),
+                          fontsize=7, xytext=(5, 4), textcoords="offset points")
+    insp = [main[m]["posterior"] for m in ("base", "insp1", "insp3", "insp10")]
+    ax[0, 0].plot([r["max_err"]["mean"] for r in insp],
+                  [r["ppc"] for r in insp], "-", color="#1f77b4",
+                  lw=1.0, alpha=0.6, zorder=2)
+    ax[0, 0].set_xscale("log")
+    ax[0, 0].set_yscale("log")
+    ax[0, 0].set_xlabel("fit error (max abs)")
+    ax[0, 0].set_ylabel(r"PPC  $\mathbb{E}\|r\|^2/\mathrm{dof}$")
+    ax[0, 0].set_title("A. Every prior buys PPC at a fit cost")
+    ax[0, 0].grid(True, which="both", alpha=0.25)
+
+    # B. 1st-order vs exact predictive width
+    order = sorted([m for m in cal if m in pretty],
+                   key=lambda m: cal[m]["methods"]["exact"]["width95"])
+    y = np.arange(len(order))
+    for i, m in enumerate(order):
+        w1 = cal[m]["methods"]["1st"]["width95"]
+        w2 = cal[m]["methods"]["exact"]["width95"]
+        ax[0, 1].plot([w1, w2], [i, i], "-", color=colour.get(m, "grey"),
+                      lw=1.4, alpha=0.7, zorder=1)
+        ax[0, 1].scatter(w1, i, s=55, facecolor="white", edgecolor=colour.get(m, "grey"),
+                         zorder=2)
+        ax[0, 1].scatter(w2, i, s=60, color=colour.get(m, "grey"), zorder=3)
+    ax[0, 1].axvline(0.0042, color="#1f77b4", ls=":", lw=1.0,
+                     label="first-order width (all methods)")
+    ax[0, 1].set_yticks(y)
+    ax[0, 1].set_yticklabels([pretty[m] for m in order], fontsize=8)
+    ax[0, 1].set_xscale("log")
+    ax[0, 1].set_xlabel("95% predictive width")
+    ax[0, 1].set_title("B. Exact width is reduced, not fixed (filled = exact)")
+    ax[0, 1].legend(frameon=False, fontsize=8, loc="lower right")
+    ax[0, 1].grid(True, which="both", axis="x", alpha=0.25)
+
+    # C. prior vs posterior null/row variance ratio
+    for m in names:
+        pr = main[m]["prior"]
+        po = main[m]["posterior"]
+        ax[1, 0].scatter(pr["prior_var_ratio"], po["post_var_ratio"],
+                         s=90, color=colour[m], marker=marker.get(m, "o"),
+                         zorder=3)
+        ax[1, 0].annotate(pretty[m], (pr["prior_var_ratio"], po["post_var_ratio"]),
+                          fontsize=7, xytext=(5, 3), textcoords="offset points")
+    lim = [0.2, 2.2]
+    ax[1, 0].plot(lim, lim, "k:", lw=1.0, label=r"prior $=$ posterior ratio")
+    ax[1, 0].set_xlim(lim)
+    ax[1, 0].set_ylim([0.5, 2.2])
+    ax[1, 0].set_xlabel("prior variance  null / row")
+    ax[1, 0].set_ylabel("posterior variance  null / row")
+    ax[1, 0].set_title("C. Function-space priors stay at 1 (blind); INSP moves")
+    ax[1, 0].legend(frameon=False, fontsize=8, loc="upper left")
+    ax[1, 0].grid(alpha=0.25)
+
+    # D. 2D confirmation
+    if q9_2d:
+        summ = q9_2d["summary"]
+        order2 = ["base", "insp1", "insp3", "insp10", "oracle", "random", "iso012"]
+        col2 = {"base": "#7f7f7f", "insp1": "#1f77b4", "insp3": "#1f77b4",
+                "insp10": "#1f77b4", "oracle": "#111111",
+                "random": "#d62728", "iso012": "#8c564b"}
+        for m in order2:
+            r = summ[m]
+            ax[1, 1].scatter(r["fit_over_signal"], r["kappa"], s=90,
+                             color=col2[m], marker="s" if m == "oracle" else "o",
+                             zorder=3)
+            ax[1, 1].annotate(pretty.get(m, m), (r["fit_over_signal"], r["kappa"]),
+                              fontsize=8, xytext=(5, 3), textcoords="offset points")
+        ax[1, 1].set_yscale("log")
+        ax[1, 1].set_xlabel("fit error / signal")
+        ax[1, 1].set_ylabel(r"$\kappa$")
+        ax[1, 1].set_title("D. 2D Poisson: same trade-off, larger $\\kappa$")
+        ax[1, 1].grid(True, which="both", alpha=0.25)
+
+    fig.tight_layout()
+    fig.savefig(RES / "fig7_q9_prior.png", dpi=180, bbox_inches="tight")
+    plt.close(fig)
+
+
+def fig_q6_scaling(q6):
+    """Q6: validate the kappa scaling law and the validity-radius relation.
+
+    A. matched prior-scale sweep with the OLS fit.
+    B. gamma_sigma across strata with 95% CIs (reference line at 2).
+    C. factorial-model residuals vs fitted.
+    D. normal QQ plot of those residuals.
+    E. Cook's distance with the 4/n threshold.
+    F. measured validity radius / (kappa^-2) for every run.
+    """
+    if not q6:
+        return
+
+    from statistics import NormalDist
+
+    reg = q6["regressions"]
+    rows = q6["rows"]
+    fig, ax = plt.subplots(3, 2, figsize=(12.6, 13.4))
+    ax = ax.ravel()
+
+    # A. matched prior-scale sweep
+    matched = [r for r in rows if r["part"] == "matched"]
+    seeds = sorted({r["seed"] for r in matched})
+    cmap = plt.get_cmap("tab10")
+    for i, seed in enumerate(seeds):
+        sub = [r for r in matched if r["seed"] == seed]
+        ax[0].scatter([np.log(r["sigma_prior"]) for r in sub],
+                      [np.log(r["kappa"]) for r in sub],
+                      s=35, color=cmap(i % 10), label=f"seed {seed}", zorder=3)
+    m = reg["matched_sigma"]
+    xs = np.linspace(min(np.log(r["sigma_prior"]) for r in matched),
+                     max(np.log(r["sigma_prior"]) for r in matched), 50)
+    b0 = m["beta"]["intercept"]
+    b1 = m["beta"]["log sigma_prior"]
+    ax[0].plot(xs, b0 + b1 * xs, "k-", lw=1.6,
+               label=rf"$\gamma_\sigma$={b1:.2f} "
+                     rf"[{m['gamma_sigma_equals_2']['ci95'][0]:.2f}, "
+                     rf"{m['gamma_sigma_equals_2']['ci95'][1]:.2f}]")
+    ax[0].set_xlabel(r"$\log\sigma_{\rm prior}$")
+    ax[0].set_ylabel(r"$\log\kappa$")
+    ax[0].set_title("A. Matched prior-scale experiment (1D)")
+    ax[0].legend(frameon=False, fontsize=7)
+    ax[0].grid(alpha=0.25)
+
+    # B. gamma_sigma across strata
+    curated = [
+        ("matched_sigma", r"matched"),
+        ("matched_sigma_configmeans", r"matched, seed means"),
+        ("factorial_sigma", r"factorial: $\sigma$ only"),
+        ("factorial_sigma_np_nint", r"factorial: $+\ n_p,\ N_{\rm int}$"),
+        ("factorial_full", r"factorial: $+\ E_{\rm fit}$"),
+        ("factorial_full_configmeans", r"factorial, seed means"),
+        ("optim_adam", r"Adam"),
+        ("optim_lbfgs", r"L-BFGS"),
+        ("optim_pooled", r"optimiser + $E_{\rm fit}$"),
+        ("dim2_sigma", r"2D"),
+        ("param_pooled", r"width/prior parameterisation"),
+    ]
+    items = [(lab, reg[key]) for key, lab in curated
+             if key in reg and "gamma_sigma_equals_2" in reg[key]]
+    y = np.arange(len(items))
+    for i, (lab, r) in enumerate(items):
+        g = r["gamma_sigma_equals_2"]
+        ax[1].plot(g["ci95"], [i, i], "-", color="#1f77b4", lw=1.6)
+        ax[1].scatter(g["estimate"], i, s=45, color="#1f77b4", zorder=3)
+    # factorial cells as unlabelled small points
+    cell_keys = [k for k in reg if k.startswith("factorial_w")]
+    for k in cell_keys:
+        if "gamma_sigma_equals_2" in reg[k]:
+            g = reg[k]["gamma_sigma_equals_2"]
+            ax[1].scatter(g["estimate"], -1, s=16, color="#bbbbbb", zorder=2)
+    im = reg.get("implied_gamma_from_width_regimes")
+    if im:
+        ax[1].scatter(im["gamma_sigma_implied"], -2, s=70, marker="D",
+                      color="#d62728", zorder=3)
+        ax[1].plot(im["ci95"], [-2, -2], "-", color="#d62728", lw=1.4)
+    labels = [lab for lab, _ in items] + \
+             [f"{len(cell_keys)} factorial cells"] + ["implied by width regimes"]
+    ticks = list(y) + [-1, -2]
+    ax[1].set_yticks(ticks)
+    ax[1].set_yticklabels(labels, fontsize=7)
+    ax[1].axvline(2.0, color="crimson", ls="--", lw=1.1, label=r"$\gamma_\sigma=2$")
+    ax[1].set_xlabel(r"$\gamma_\sigma$ (95% CI)")
+    ax[1].set_title(r"B. Does $\gamma_\sigma\approx2$ survive controls?")
+    ax[1].legend(frameon=False, fontsize=7, loc="lower right")
+    ax[1].grid(alpha=0.25, axis="x")
+
+    # C. residuals vs fitted
+    r = reg["factorial_full"]
+    if "fitted" in r:
+        ax[2].scatter(r["fitted"], r["residuals"], s=22, color="#1f77b4")
+        ax[2].axhline(0.0, color="k", ls=":", lw=1.0)
+        ax[2].set_xlabel("fitted $\\log\\kappa$")
+        ax[2].set_ylabel("residual")
+        ax[2].set_title(r"C. Factorial residuals ($+\ \sigma, n_p, N_{\rm int}, E_{\rm fit}$)")
+        ax[2].grid(alpha=0.25)
+
+        # D. QQ plot
+        sr = np.sort(np.asarray(r["std_residuals"]))
+        n = len(sr)
+        q = [NormalDist().inv_cdf((i + 0.5) / n) for i in range(n)]
+        ax[3].scatter(q, sr, s=22, color="#1f77b4")
+        lim = [min(q[0], sr[0]) - 0.3, max(q[-1], sr[-1]) + 0.3]
+        ax[3].plot(lim, lim, "k:", lw=1.0)
+        ax[3].set_xlabel("normal quantile")
+        ax[3].set_ylabel("standardised residual")
+        ax[3].set_title("D. Residual QQ")
+        ax[3].grid(alpha=0.25)
+
+        # E. Cook's distance
+        cooks = np.asarray(r["cooks_distance"])
+        ax[4].bar(np.arange(len(cooks)), cooks, color="#1f77b4")
+        thr = r["cooks"]["threshold"]
+        ax[4].axhline(thr, color="crimson", ls="--", lw=1.0,
+                      label=f"4/n = {thr:.3f}")
+        ax[4].set_xlabel("observation (run)")
+        ax[4].set_ylabel("Cook's distance")
+        ax[4].set_title("E. Leave-one-out influence")
+        ax[4].legend(frameon=False, fontsize=7)
+        ax[4].grid(alpha=0.25)
+
+    # F. validity radius vs kappa
+    part_col = {"matched": "#1f77b4", "factorial": "#2ca02c",
+                "param": "#9467bd", "optim": "#ff7f0e", "dim2": "#d62728"}
+    for part, col in part_col.items():
+        sub = [r for r in rows if r["part"] == part
+               and np.isfinite(r["validity_ratio"])]
+        ax[5].scatter([r["kappa"] for r in sub],
+                      [r["validity_ratio"] for r in sub],
+                      s=20, color=col, alpha=0.7, label=part)
+    v = q6["validity"]["overall"]
+    ax[5].set_xscale("log")
+    ax[5].axhline(1.0, color="k", ls=":", lw=1.0)
+    ax[5].axhline(v["ratio_mean"], color="crimson", ls="--", lw=1.0,
+                  label=rf"mean {v['ratio_mean']:.2f}, "
+                        rf"slope {v['log_alpha_vs_log_kappa_slope']:.2f}")
+    ax[5].set_xlabel(r"$\kappa$")
+    ax[5].set_ylabel(r"$\alpha^*_{\rm meas}/\kappa^{-2}$")
+    ax[5].set_title("F. Validity radius vs the $\\kappa^{-2}$ prediction")
+    ax[5].legend(frameon=False, fontsize=7, ncol=2)
+    ax[5].grid(True, which="both", alpha=0.25)
+
+    fig.tight_layout()
+    fig.savefig(RES / "fig8_q6_scaling.png", dpi=180, bbox_inches="tight")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     fig_validity_radius(DATA)
     fig_contraction(DATA)
@@ -305,4 +573,6 @@ if __name__ == "__main__":
     fig_second_order(Q1, SPEC)
     fig_robustness(_load("q2_seeds.json"), _load("q3_ntk_scaling.json"),
                    _load("q4_fourier.json"), _load("q11_2d.json"))
+    fig_q9_prior(_load("q9_non_gaussian.json"), _load("q9_2d.json"))
+    fig_q6_scaling(_load("q6_scaling.json"))
     print("wrote", sorted(p.name for p in RES.glob("fig*.png")))

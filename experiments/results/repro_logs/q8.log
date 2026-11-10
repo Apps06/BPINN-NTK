@@ -31,4 +31,4 @@ Q8d - calibration under the oracle prior (sigma_y=0.001)
   lam=100     1st cov50=0.516 cov80=0.813 cov95=0.937 width95=0.0042
   lam=100     2nd cov50=0.992 cov80=1.000 cov95=1.000 width95=0.1312
 
-saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q8_function_prior.json  (90s)
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q8_function_prior.json  (220s)

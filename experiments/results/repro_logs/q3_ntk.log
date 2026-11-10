@@ -8,4 +8,4 @@ Q3 - fixed prior vs NTK parameterisation
   ntk   w=32  sp=0.1414  fit/sig=  0.008  rank=13  PR= 3.80  kappa=    41.50  a*=5.81e-04  cov1=  1.00  cov2=  0.06  PPC=    43.1
   ntk   w=64  sp=0.1000  fit/sig=  0.018  rank=12  PR= 4.19  kappa=    38.16  a*=6.87e-04  cov1=  1.00  cov2=  0.15  PPC=    32.4
 
-saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q3_ntk_scaling.json  (46s)
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q3_ntk_scaling.json  (92s)

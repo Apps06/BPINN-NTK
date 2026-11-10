@@ -12,6 +12,6 @@ Q2 - seeds and optimisers
   lbfgs seed=3  fit/sig= 0.008  rank=11  PR= 3.44  kappa=  67.73  slope=0.515  a*=2.18e-04  cov1= 1.00  cov2= 0.15  PPC=   59.5
   lbfgs seed=4  fit/sig= 0.008  rank=11  PR= 3.44  kappa=  55.04  slope=0.507  a*=3.30e-04  cov1= 1.00  cov2= 0.07  PPC=   57.9
 
-saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q2_seeds.json  (19s)
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q2_seeds.json  (41s)
   adam  kappa median=64.86 [56.94, 76.40]  alpha* median=2.38e-04  PPC median=97.4
   lbfgs kappa median=55.04 [54.22, 67.73]  alpha* median=3.30e-04  PPC median=64.3

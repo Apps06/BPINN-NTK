@@ -33,6 +33,9 @@ python experiments/q2_seeds.py --seeds 0 1 2 3 4 --optimizers adam lbfgs --steps
 python experiments/q3_ntk_scaling.py --widths 16 32 64 --regimes fixed ntk --steps 4000 --workers 3
 python experiments/q4_fourier.py --steps 2500 --workers 5
 python experiments/q11_2d.py --modes 1 2 4 --n-int 24 --n-bc 48 --steps 3000 --lbfgs-iters 3000 --optimizer adam+lbfgs --workers 3 --colloc-nints 16 20 24
+python experiments/q9_non_gaussian.py --part all --workers 10 --out q9_non_gaussian.json
+python experiments/q9_2d.py --workers 4 --out q9_2d.json
+python experiments/q6_scaling.py --workers 10 --out q6_scaling.json
 python experiments/make_figures.py
 python experiments/verify_worklog.py
 ```
@@ -61,6 +64,9 @@ numpy 2.2.6, matplotlib 3.10.6, float64, CPU only, Windows 11.
 | `experiments/q4_fourier.py` | Q4: tanh MLP vs Fourier-feature MLP |
 | `experiments/pde2d.py` | 2D Poisson problem and trainer |
 | `experiments/q11_2d.py` | Q11: 2D Poisson, mode and collocation sweeps |
+| `experiments/q9_non_gaussian.py` | Q9: initialisation null-space prior, baselines, calibration |
+| `experiments/q9_2d.py` | Q9: 2D confirmation on the Q11 Poisson problem |
+| `experiments/q6_scaling.py` | Q6: matched prior sweep, factorial design, regression diagnostics, validity radius |
 | `experiments/reproduce_all.py` | Full reproducibility audit |
 | `experiments/make_figures.py` | Figures from the JSON |
 
@@ -106,6 +112,24 @@ in `ROADMAP.md`; the full evidence is in `WORKLOG.md`.
 9. Effective dimension is set by field complexity (1D rank 16 → 48 for spatial
    frequency 1 → 16; 2D rank 69 → 99 for `k`=1 → 2), not by parameter count.
    The *count* is architecture-sensitive; the mechanism is not.
+10. A **valid, data-independent** prior can reach the null space, but only
+    partially. The initialisation null-space prior (INSP), built from the
+    physics-only residual at `θ₀`, matches the oracle at λ=3: PPC 13.2 vs
+    13.6, `κ` 20.1 vs 20.9, `α*` 2.50e-3 vs 2.34e-3, exact predictive width
+    0.389 vs 0.379. It costs 1.44× fit error in 1D and 1.59× in 2D, and the
+    exact predictive is still ~93× wider than the first-order one. First-order
+    function-space priors (`u`, H¹) change nothing: their precision on
+    `null(J_res)` is zero at machine precision. The active ingredient is
+    null-space precision, not non-Gaussianity (Gaussian INSP slightly beats
+    Student-t).
+11. The validity coefficient obeys `kappa ∝ sigma_prior^1.86` in a matched
+    design (95% CI `[1.81, 1.92]`, 145 runs), not exactly `sigma^2`. Parameter
+    count acts weakly (`0.414 ± 0.015`); collocation density and fit error add
+    nothing once prior scale is controlled (`0.009 ± 0.023` and
+    `-0.001 ± 0.055`). The measured validity radius matches `kappa^-2` on
+    average (ratio 0.992) but only 17% of runs are within ±10%, so quote the
+    scatter. Directly, `alpha* ∝ sigma_prior^-4.05 ± 0.04`, so doubling the
+    prior scale shrinks the valid region by ~16x.
 
 **Robustness (Q2–Q11).** The conclusions are not specific to one seed,
 optimiser, prior scaling, architecture, or spatial dimension:
@@ -117,6 +141,13 @@ optimiser, prior scaling, architecture, or spatial dimension:
   second-order covariance error 0.22–0.34.
 - 2D Poisson: `kappa` 343–384, null share 0.81–0.88, covariance error
   1.00 → 0.04–0.10. The tangent failure is *stronger* in 2D.
+- The Q9 prior repair survives in 2D: `kappa` 344 → 160 and `alpha*`
+  8.49e-6 → 3.91e-5 at a 1.59× fit cost; the init-null/MAP-null overlap is
+  0.897 (vs 0.975 in 1D).
+- Q6 gives the same exponent under controls: matched `kappa ∝ sigma^1.86`,
+  factorial `+ n_p, N_int` 1.92 ± 0.02, 2D 1.89 ± 0.05, L-BFGS 2.03 ± 0.04
+  vs Adam 1.93 ± 0.04. The raw fit-quality correlation is a prior-scale
+  confound, not an independent driver.
 
 Nothing here is a gravitational-wave result, and nothing here should be
 described as one.

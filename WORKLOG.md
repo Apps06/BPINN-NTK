@@ -45,18 +45,22 @@ Entry skeleton:
 
 ## 1. Snapshot
 
-**As of 2026-11-09.** Phase: exploratory, four robustness axes checked
-(seeds/optimisers, prior scaling, architecture, dimension), pre-paper.
+**As of 2026-11-10.** Phase: Q9 and Q6 complete. The scaling law has been
+validated under controls; the remaining work is the paper rewrite.
 
 One-line status: the original proposal is dead; what replaced it is a sharper
-and more defensible claim, and the four most obvious "it's just your one
-configuration" objections have now been tested.
+and more defensible claim, the most obvious "it's just your one
+configuration" objections have been tested, Q6 shows the validity law is
+`κ ∝ σ^1.9` rather than exactly `σ²`, and Q9 shows the null-space obstruction
+is reachable by a valid prior — partially and at a fit cost.
 
 **Headline result.** The tangent-Gaussian representation of a Bayesian PINN
 obeys `τ(α) = κ·√α` with measured exponent 0.490–0.515 across every
 configuration tested. The validity radius `α* = κ⁻²` is `6.8×10⁻⁶`–`6.9×10⁻⁴`
 for any prior at which the network fits, i.e. the representation is faithful
-only where the model is useless.
+only where the model is useless. The coefficient scales as
+`κ ∝ σ_prior^1.86` (matched design; 95% CI `[1.81, 1.92]`), sub-quadratic but
+close, and is independent of collocation density once `σ_prior` is controlled.
 
 **Mechanism.** The residual Jacobian is severely sloppy: its spectrum decays
 geometrically (0.12–0.88× per index, dependent on architecture and dimension),
@@ -88,6 +92,22 @@ and why second-order recovers the scale.
   `10⁻²²`–`10⁻¹⁶`, so an H¹ prior leaves the PPC at 109. An oracle prior on
   the null space does fix it (PPC 109→3.4), but it is data-dependent and
   therefore not a prior.
+- *Valid repair (Q9).* A data-independent initialisation null-space prior
+  (INSP) recovers the oracle at λ=3: PPC 13.2 vs 13.6, `κ` 20.1 vs 20.9,
+  `α*` 2.50e-3 vs 2.34e-3, exact predictive width 0.389 vs 0.379. It keeps
+  the first-order predictive exactly at the base value (width 0.0042,
+  coverage 0.935), but costs 1.44× fit error in 1D and 1.59× in 2D, and does
+  not remove the second-order over-dispersion. First-order function-space
+  priors (`u`, H¹) leave every posterior and predictive metric unchanged.
+- *Scaling law (Q6).* In the matched design `κ ∝ σ_prior^1.86` (95% CI
+  `[1.81, 1.92]`); exactly 2 is rejected (`p = 2.5e-5`). Adding `n_p` and
+  `N_int` gives 1.916 ± 0.024; adding `E_fit` gives 1.914 ± 0.081 and
+  `β(fit) = −0.001 ± 0.055`. The raw fit/`κ` association is a prior-scale
+  confound (`r(σ, E_fit) = −0.95`), not an independent driver. Collocation
+  density does nothing (`β(N_int) = 0.009 ± 0.023`); parameter count acts
+  weakly (`β(n_p) = 0.414 ± 0.015`). Measured `α*` matches `κ⁻²` on average
+  (ratio 0.992) but only 17% of runs are within ±10%, and the log–log slope is
+  `−2.14`, not `−2`.
 
 
 **State of the deliverable.**
@@ -95,9 +115,9 @@ and why second-order recovers the scale.
 | | |
 |---|---|
 | Paper claim | formed, and mapped in `ROADMAP.md` |
-| Supporting evidence | strong on two PDEs (1D/2D), two architectures (tanh/Fourier), 5 seeds, 2 optimisers |
-| Generalisation | tested on four axes; still synthetic and low-dimensional |
-| Method/correction | attempted: second order fixes covariance, not the posterior; Gaussian function-space priors are ruled out |
+| Supporting evidence | strong on two PDEs (1D/2D), two architectures (tanh/Fourier), 5 seeds, 2 optimisers, controlled scaling design |
+| Generalisation | tested on five axes; still synthetic and low-dimensional |
+| Method/correction | second order fixes covariance, not the posterior; function-space priors are ruled out; INSP is a partial valid repair |
 | GW application | not attempted, not needed yet |
 | Venue target | AISTATS/UAI or SIAM/ASA JUQ; workshop as fallback |
 
@@ -113,7 +133,7 @@ Edited in place. `SUPPORTED` = measured and reproducible here.
 | C1 | Laplace predictive covariance ≡ GP regression with prior-scaled NTK (`σ²·K_NTK`) | **SUPPORTED** | relative error `1.1e-11`, `part_a.equivalence_error` | proved + measured |
 | C2 | `JΣJᵀ` vs `JJᵀ` reveals a new geometric object | **REFUTED** | raw-NTK gap is prior variance; C1 | high |
 | C3 | `τ(α) = κ·√α`, validity radius `κ⁻²` | **SUPPORTED** | slope 0.490–0.515 across Q2/Q3/Q4/Q11; 0.4967 in the main sweep | high (8 configurations) |
-| C4 | `κ` is large exactly when the fit is good | **SUPPORTED** | 10 configs, 2 widths, `part_b`; Q3 widths 16/32/64 | high |
+| C4 | `κ` is large when the fit is good, but the association is mediated by prior scale; at fixed `σ_prior` fit quality adds nothing | **SUPPORTED (revised by Q6)** | cross-configuration: `part_b`, Q3; controlled: Q6 `β(E_fit) = −0.001 ± 0.055` (`p = 0.98`), `r(log σ, log E_fit) = −0.95` | high |
 | C5 | The Laplace weight posterior places mass where the PDE is violated | **SUPPORTED** | 98% of draws `χ²/dof > 10`, `part_e`; PPC 32–2151 across Q2–Q11 | high |
 | C6 | The linearised covariance conceals C5 | **SUPPORTED** | 0.91–0.93 coverage at 95% vs 12× too-wide push-forward | medium-high |
 | C7 | Tangent representation is valid only where the model does not fit | **SUPPORTED** | disjoint regimes, `part_b`; survives Q2/Q3/Q4/Q11 | high |
@@ -135,6 +155,15 @@ Edited in place. `SUPPORTED` = measured and reproducible here.
 | C22 | C3–C8 and C18 survive in two spatial dimensions; the tangent failure is stronger there | **SUPPORTED** | Q11: 2D Poisson `κ` 343–384, `α* ≈ 7–8×10⁻⁶`, null share 0.81–0.88, cov2 0.04–0.10, 1st-order null response `<10⁻⁷` | high (2 resolved modes) |
 | C23 | The effective dimension and PPC magnitude are architecture-sensitive; the mechanism is not | **SUPPORTED** | Q4: rank 13→37–74, PR 3.8→6.1–10.8, PPC 116→3.7×10⁴–1.5×10⁶; `κ`, null share, cov2 unchanged in character | high |
 | C24 | In 2D, the effective dimension grows with field complexity but does not track collocation count | **SUPPORTED, with caveat** | Q11: rank 69→99 for `k`=1→2; collocation rows 448/592/768 → rank 91/108/99, but fit quality also changes (0.45→0.13) | medium |
+| C25 | First-order Gaussian function-space priors leave the posterior and the predictive distribution unchanged, even at strengths that preserve fit | **SUPPORTED** | Q9: `u`/H¹ PPC 108.85/109.03 vs base 108.88; `κ` 62.0/62.1 vs 61.7; posterior null/row ratio 1.94 all three; exact predictive width 1.1346/1.1344 vs 1.1345; field energy in `null(J_res)` −1.3e-17 / −1.2e-16 | high |
+| C26 | A data-independent initialisation null-space prior (INSP) acts on `null(J_res)` and recovers the oracle improvement at λ=3 | **SUPPORTED** | Q9: INSP3 vs oracle — PPC 13.23 vs 13.61, `κ` 20.08 vs 20.91, `α*` 2.50e-3 vs 2.34e-3, exact width 0.389 vs 0.379, exact NLL −1.384 vs −1.414; init-null/MAP-null overlap 0.975 | high (5 seeds) |
+| C27 | The Q9 repair is partial: it costs fit accuracy and does not remove the second-order over-dispersion | **SUPPORTED** | 1D fit 6.40e-4 → 9.21e-4 (1.44×); 2D fit/signal 0.039 → 0.062 (1.59×); exact width 0.389 is still ~93× the 1st-order 0.0042 and coverage is 1.00 | high |
+| C28 | Null-space alignment matters, not only posterior shrinkage; generic shrinkage over-shrinks the row space | **SUPPORTED, medium-high** | at matched total posterior variance (~3.1–3.4), G2 leaves PPC 72.7 while INSP3 gives 13.2; random/iso reach PPC 8.3/14.1 but posterior row variance 5.45e-3/7.63e-3 vs INSP3 8.64e-3, and 1st-order cov95 0.919/0.931 vs 0.935 | medium-high |
+| C29 | Heavy tails are not the essential ingredient; a Gaussian INSP matches or slightly beats the Student-t variant | **SUPPORTED (one config)** | INSP3 vs Student-t INSP3: PPC 13.23 vs 15.77, `κ` 20.08 vs 22.23, `α*` 2.50e-3 vs 2.21e-3, fit 9.21e-4 vs 8.70e-4 | medium |
+| C30 | The Q9 mechanism survives in 2D | **SUPPORTED (2 seeds)** | Q9 2D: `κ` 344.1 → 160.1, `α*` 8.49e-6 → 3.91e-5, fit/signal 0.039 → 0.062, init-null/MAP-null overlap 0.897 | medium |
+| C31 | `κ` scales with prior width as `σ_prior^1.86`, not exactly `σ_prior^2` | **SUPPORTED** | Q6 matched: `γ_σ = 1.864 ± 0.026`, 95% CI `[1.810, 1.917]`, `R² = 0.996`; exact 2 rejected at `p = 2.5e-5`; seed means 1.863 ± 0.111 | high |
+| C32 | After controlling for prior scale, `κ` depends weakly on parameter count, not on collocation density or fit quality | **SUPPORTED** | Q6 factorial: `β(n_p) = 0.414 ± 0.015`, `β(N_int) = 0.009 ± 0.023`, `β(E_fit) = −0.001 ± 0.055`; `γ_σ = 1.916 ± 0.024`; 2D 1.886 ± 0.050; L-BFGS 2.025 ± 0.037 vs Adam 1.933 ± 0.037 | high |
+| C33 | The measured validity radius satisfies `α* ≈ κ⁻²` on average but not per run | **SUPPORTED, with caveat** | Q6: ratio mean 0.992, median 1.025, SD 0.277, range 0.366–1.775; 17% within ±10%, 51% within ±20%; `log α*` vs `log κ` slope `−2.143 ± 0.016`; local `τ` slope 0.5001 | high (145 runs) |
 
 ---
 
@@ -159,6 +188,13 @@ Edited in place. `SUPPORTED` = measured and reproducible here.
 | D015 | 2026-11-09 | Report architecture sensitivity of the effective dimension and PPC magnitude; do not present tanh numbers as architecture-free | Q4: rank/PR and PPC move by factors 3–10⁴ under Fourier features |
 | D016 | 2026-11-09 | Report 2D as confirmatory for the null space, second order and validity failure; report the complexity trend as two resolved points with an explicit capacity caveat | Q11: `k=4` is at 163% of signal, so its rank/null share are not asymptotic |
 | D017 | 2026-11-09 | The audit fails on numeric leaves and on missing/extra data keys, but reports `/config` and `/provenance` drift separately | those keys record how a file was produced, not what it measured; conflating them with data made a bit-exact reproduction look like a failure |
+| D018 | 2026-11-09 | Lead Q9 with the initialisation null-space projector (INSP) built from the **physics-only** residual at `θ₀`; keep the inverse-curvature G2 prior as a foil | INSP matches the oracle at λ=3; G2 at matched total posterior variance leaves PPC at 72.7. Using the physics-only residual keeps the prior independent of `y_obs` |
+| D019 | 2026-11-09 | Present Q9 as a **partial** repair, not a solution | INSP matches the oracle on `κ`, `α*`, predictive width and NLL, but costs 1.4× (1D) / 1.6× (2D) fit error and leaves the exact predictive at width 0.389 vs the 1st-order 0.0042 |
+| D020 | 2026-11-09 | The essential ingredient is precision/support on `null(J_res)`, not non-Gaussianity | Gaussian INSP slightly beats the Student-t INSP; both act on the null space, while first-order function-space priors do nothing |
+| D021 | 2026-11-09 | Keep the random-basis and matched-isotropic controls in every Q9 claim | they bound how much of the improvement is generic posterior shrinkage; without them the result would over-attribute the effect to null-space alignment |
+| D022 | 2026-11-10 | State the scaling law as `κ ∝ σ_prior^1.9`, not `σ_prior²` | Q6 matched: `γ_σ = 1.864`, CI `[1.810, 1.917]`; exact 2 rejected. The quadratic form is a good approximation, not an identity |
+| D023 | 2026-11-10 | Treat fit quality as a confound of prior scale, not an independent driver of `κ` | Q6: `β(E_fit) = −0.001 ± 0.055` after controlling `σ_prior`; `r(σ, E_fit) = −0.95`. Revise C4 accordingly |
+| D024 | 2026-11-10 | Quote `α* = κ⁻²` as a scaling approximation with a log-normal error band, not a per-run identity | Q6: mean ratio 0.992 but SD 0.277, only 17% within ±10%, slope −2.14. The local `τ` exponent is still 0.5, so the deviation is extrapolation curvature |
 
 ---
 
@@ -183,19 +219,22 @@ there (C18), so the H¹ prior leaves the PPC at 109 (C19). An oracle null-space
 prior does work (PPC 109→3.4) but is not a prior (C20). The open question this
 creates is Q9.
 
-**Q9 — Can a non-Gaussian prior reach the null space?** *(new, this is now the
-central construction question)* Candidates: a prior on the *second-order*
-function response; a last-layer-linear model where `f` is linear in the
-Bayesian parameters; an explicit GP on the residual with a nonlinear
-mean map. C18 suggests any successful construction must use information that
-is not a first derivative — state the minimal such object.
+**Q9 — ANSWERED, partially (E016).** A valid, data-independent prior *can*
+act on the null space. The initialisation null-space prior (INSP) built from
+the physics-only residual at `θ₀` recovers the oracle at λ=3 (PPC 13.2 vs 13.6,
+`κ` 20.1 vs 20.9, `α*` 2.50e-3 vs 2.34e-3, exact width 0.389 vs 0.379) while
+preserving the first-order predictive exactly. It costs 1.44× fit error in 1D
+and 1.59× in 2D, and the exact predictive remains ~93× wider than the
+first-order one. The active ingredient is precision on `null(J_res)`, not
+non-Gaussianity: a Gaussian INSP slightly beats the Student-t version, while
+both first-order function-space priors leave every metric unchanged.
 
-**Q10 — Is the first-order covariance's immunity to `null(J_res)` the real
-explanation of its calibration?** *(new, reframes C16)* C20 shows the 1st-order
-width and coverage are *unchanged* when the null-space prior is switched on.
-That is stronger than "cancellation": the tangent covariance is blind to the
-prior's main defect, which is why it lands near the frequentist truth. Rewrite
-C16 in these terms.
+**Q10 — ANSWERED, with Q9 (E016).** The first-order covariance is not merely
+"cancelling" the null-space error; it is *blind* to it. Its width (0.0042) and
+coverage (0.935) are identical for base, `u`, H¹ and INSP, even though INSP
+changes the second-order/exact predictive width from 1.13 to 0.389. Rewrite
+C16 in these terms: the tangent covariance lands near the frequentist truth
+because it omits the directions that carry the excess function change.
 
 **Q2 — ANSWERED (E011).** `κ` is 54.2–76.4 across 5 seeds × {Adam, L-BFGS},
 a 1.41× spread, and `α* < 3.4×10⁻⁴` in every run. C3/C4 are not one-seed
@@ -222,9 +261,16 @@ not used as an asymptotic point.
 `K_f,Pf = JΣ(PJ)ᵀ`, `K_Pf,Pf = (PJ)Σ(PJ)ᵀ`. Never computed. Cheap to add, and
 they are the only part with a PINN-specific flavour.
 
-**Q6 — Does `κ` have a scaling law in `n_data`, `n_params`, `σ_prior`?**
-From the current data `κ` grows roughly as `σ_prior^1.5–2`. If that is a real
-law, it is the analytical core of the paper. Needs a dedicated sweep.
+**Q6 — ANSWERED (E017).** `κ` obeys a controlled power law, but it is
+`κ ∝ σ_prior^1.86` (95% CI `[1.81, 1.92]`), not exactly `σ²`. Controlling
+parameter count and collocation density leaves the exponent at 1.92 ± 0.02;
+collocation density has no effect and parameter count acts weakly
+(`0.414 ± 0.015`). The apparent fit-quality dependence is a prior-scale
+confound: `β(E_fit) = −0.001 ± 0.055` after controlling `σ_prior`. The
+independent validity radius satisfies `α* ≈ κ⁻²` on average (ratio 0.992) but
+with a factor-2–3 per-run scatter and a slope of −2.14. Fit the law separately
+per controlled configuration: a width-based inference gives 2.53, which is
+not interchangeable with the matched 1.86.
 
 ---
 
@@ -1024,6 +1070,232 @@ advertises the documented full-run config (`datasets=30`, `workers=16`,
 
 ---
 
+### E016 — 2026-11-09 — Q9: a valid, data-independent prior can act on the null space (partially)
+
+**Goal.** Q8 showed that first-order Gaussian function-space priors cannot
+reach `null(J_res)`. Q9 asks whether a prior that is *not* built from the
+fitted solution can, and what it costs.
+
+**Candidate.** The initialisation null-space prior (INSP). At `θ₀`, form the
+weighted **physics-only** residual `r = [PDE; BC]` (never the observations),
+its Jacobian `J₀`, and the orthogonal projector `P₀` onto `null(J₀)`. Use
+
+```
+Pi_prior = (1/σ_p²) (I + λ P₀)
+```
+
+as a Gaussian precision (or the corresponding Student-t scale mixture). `P₀`
+depends on `θ₀`, the collocation points and the PDE, but not on `y_obs` or the
+fitted solution. The MAP null is *measured* against it, not assumed: the
+init-null/MAP-null overlap is 0.974–0.975 in 1D and 0.886–0.905 in 2D.
+
+**Ran.** [measured]
+
+```
+python experiments/q9_non_gaussian.py --part all --workers 10 --out q9_non_gaussian.json
+python experiments/q9_2d.py --workers 4 --out q9_2d.json
+```
+
+1D: 5 seeds, `n_int=120`, MLP (16,16), Adam 2500 steps, `σ_prior=0.2`,
+11 methods (base, `u` prior, H¹ prior, oracle, INSP λ=1/3/10, Student-t INSP,
+G2 inverse-curvature, random-basis, stronger isotropic). Calibration: 6
+synthetic datasets with 20 noisy observations. 2D: 2 seeds, Q11 Poisson,
+7 methods. Runtime 163 s + 77 s.
+
+**Result — prior-only (Q9.3).** [measured]
+
+| Prior | prior var null/row | energy null/uniform | field energy in null | proper |
+|---|---|---|---|---|
+| base | 1.00 | 1.00 | — | yes |
+| `u` | 1.19 | 0.54 | **−1.3e-17** | yes |
+| H¹ | 1.21 | 0.67 | **−1.2e-16** | yes |
+| oracle | 0.31 | 1.03 | — | yes (uses MAP) |
+| INSP λ=1 | 0.79 | 1.01 | — | yes |
+| INSP λ=3 | 0.55 | 1.01 | — | yes |
+| INSP λ=10 | 0.31 | 1.01 | — | yes |
+| G2 | 0.36 | 1.03 | — | yes |
+
+The function-space priors have *zero* precision on the null space at machine
+precision. INSP is proper, normalisable, tractable (one SVD of a
+122×321 matrix), and leaves non-negligible prior variance there
+(`σ_p²/(1+λ)` per null direction).
+
+**Result — posterior (Q9.4).** [measured, 5 seeds]
+
+| Method | fit | PPC | `κ` | `α*` | null share | post. null/row |
+|---|---|---|---|---|---|---|
+| base | 6.40e-4 | 108.9 | 61.7 | 2.70e-4 | 0.988 | 1.94 |
+| `u` prior | 8.56e-4 | 108.9 | 62.0 | 2.67e-4 | 0.988 | 1.94 |
+| H¹ prior | 5.13e-4 | 109.0 | 62.1 | 2.67e-4 | 0.988 | 1.94 |
+| oracle (diagnostic) | 5.86e-4 | 13.6 | 20.9 | 2.34e-3 | 0.902 | 0.65 |
+| INSP λ=1 | 7.17e-4 | 36.0 | 34.4 | 8.65e-4 | 0.982 | 1.63 |
+| **INSP λ=3** | **9.21e-4** | **13.2** | **20.1** | **2.50e-3** | **0.973** | **1.23** |
+| INSP λ=10 | 1.63e-3 | 4.45 | 10.6 | 9.27e-3 | 0.959 | 0.82 |
+| Student-t INSP | 8.70e-4 | 15.8 | 22.2 | 2.21e-3 | 0.975 | 1.28 |
+| G2 | 6.33e-4 | 72.7 | 57.0 | 3.17e-4 | 0.991 | 0.76 |
+| random basis | 1.02e-3 | 8.32 | 17.4 | 3.37e-3 | 0.982 | 1.82 |
+| isotropic 0.12 | 1.37e-3 | 14.1 | 22.3 | 2.06e-3 | 0.984 | 1.89 |
+
+The two function-space priors are indistinguishable from base on every
+posterior metric. INSP λ=3 matches the oracle on PPC, `κ`, `α*` and posterior
+variance, at a 1.44× fit cost.
+
+**Result — calibration (6 datasets).** [measured] The first-order predictive
+is invariant: coverage 0.935, width 0.0042, NLL −5.42 to −5.45 for base, `u`,
+H¹ and INSP. The second-order/exact predictive is over-dispersed for every
+prior (coverage 1.00, width 1.13 for base; `u`/H¹ identical). INSP λ=3 brings
+the exact width to 0.389 and NLL to −1.384, against the oracle's 0.379/−1.414.
+It does not reach the first-order width: the over-dispersion is reduced, not
+removed.
+
+**Result — controls.** [measured, inferred] At matched total posterior
+variance (~3.1–3.4), G2 leaves PPC at 72.7 while INSP λ=3 gives 13.2: shrinking
+the wrong directions does not work. A random-basis prior does reach PPC 8.3,
+but its posterior row variance is 5.45e-3 vs INSP's 8.64e-3 and its 1st-order
+coverage falls to 0.919 vs 0.935. Generic shrinkage helps the second-order
+predictive by over-shrinking the row space; INSP preserves the first-order
+predictive while targeting the null space. [inferred]
+
+**Result — 2D.** [measured, 2 seeds] base fit/signal 0.039, PPC 1131,
+`κ` 344, `α*` 8.49e-6; INSP λ=1 fit/signal 0.040, PPC 457, `κ` 222,
+`α*` 2.04e-5; INSP λ=3 fit/signal 0.062, PPC 236, `κ` 160, `α*` 3.91e-5;
+oracle fit/signal 0.035, PPC 306, `κ` 166, `α*` 3.63e-5. The 2D result
+confirms the mechanism but the proxy is less exact (overlap 0.897 vs 0.975).
+
+**Interpretation.** [inferred] The obstruction is not "Gaussian priors are
+too weak"; it is that a first-order function-space prior has no precision on
+`null(J_res)` at all. A weight-space prior does, and when it is built from the
+data-independent init-null projector it recovers the oracle's improvement in
+`κ`, `α*` and predictive width. The repair is partial: it costs fit accuracy,
+and the exact predictive remains much wider than the first-order one.
+Non-Gaussianity is not the active ingredient; a Gaussian INSP is slightly
+better than the Student-t variant. The random/iso controls keep the claim
+honest: some of the gain is generic shrinkage, but null-targeting preserves
+the row-space predictive that generic shrinkage damages.
+
+**Decision.** D018–D021.
+
+**Next.** Q6: fit `κ` separately per controlled configuration (dimension,
+architecture, width/prior, fit quality, optimiser/initialisation). Then
+rewrite the central claim around "a valid prior can act on the null space,
+but only partially and at a fit cost".
+
+---
+
+### E017 — 2026-11-10 — Q6: the scaling law is `κ ∝ σ^1.9`, not exactly `σ^2`, and fit quality is not an independent driver
+
+**Goal.** Validate the `κ` scaling law before expanding the sweep. The earlier
+evidence consisted of point estimates from experiments that differed in several
+ways at once (prior scale, width, collocation count, optimiser, dimension), so
+no single coefficient could be attributed to `σ_prior`. Q6-A–D test it with
+controlled designs and full regression diagnostics.
+
+**Design.** [measured] 145 runs, 305 s, 10 workers:
+
+| Stratum | Design | Runs |
+|---|---|---|
+| matched (Q6-B) | 1D, MLP (16,16), `n_int=120`, Adam 2500, `σ_prior` ∈ {0.05, 0.1, 0.2, 0.4, 0.8}, 5 seeds | 25 |
+| factorial (Q6-A/C) | widths {8,16,32} × `n_int` {60,120,240} × `σ_prior` {0.1,0.2,0.4}, 3 seeds | 81 |
+| parameterisation | widths {16,32,64} × {fixed, NTK} prior, 3 seeds (NTK at w=16 is the shared anchor) | 15 |
+| optimiser | {Adam, L-BFGS} × `σ_prior` {0.1,0.2,0.4}, 3 seeds | 18 |
+| 2D | Q11 Poisson, `σ_prior` {0.1,0.2,0.4}, 2 seeds | 6 |
+
+`α*` is measured independently as the crossing `τ(α)=1` on
+`logspace(-8,-1,15)`, not as `1/κ²`. `κ` itself comes from the four-point
+`kappa_from_sweep`, so Q6-D is not circular. Regressions use HC3 standard
+errors and exact Student-t intervals; the JSON stores coefficients, SEs, CIs,
+correlations, VIFs, residual shape, Cook's distances and leave-one-out
+coefficients for every stratum.
+
+**Q6-B — matched prior-scale experiment.** [measured]
+
+```
+log κ = 7.100 + 1.864 log σ_prior,   R² = 0.996,   VIF = 1.00
+        (0.054)   (0.026)
+```
+
+95% CI `[1.810, 1.917]`. Exactly 2 is **rejected** (`p = 2.5e-5`); the seed-mean
+fit gives 1.863 ± 0.111 (CI `[1.510, 2.217]`). So the quadratic law is right to
+about 7% in the exponent, not exact. Residuals have skew 0.15, excess
+kurtosis −0.96, Durbin–Watson 1.33; the largest Cook's distance is 0.23 against
+a `4/n = 0.16` threshold, and dropping that run moves `γ_σ` by 0.013.
+
+**Q6-A — diagnostics under controls.** [measured] Adding `n_p`, `N_int` and
+`E_fit` to the factorial design:
+
+| Model | `γ_σ` (95% CI) | R² | max VIF |
+|---|---|---|---|
+| `σ` only | 1.916 (1.743, 2.089) | 0.862 | 1.00 |
+| `+ n_p, N_int` | 1.916 (1.869, 1.963) | 0.991 | 1.00 |
+| `+ E_fit` | 1.914 (1.753, 2.075) | 0.991 | 12.3 |
+| seed means, `+ E_fit` | 1.847 (1.618, 2.076) | 0.998 | 26.6 |
+
+`β(np) = 0.414 ± 0.015`: at fixed prior scale, `κ` grows sub-linearly with
+parameter count. `β(N_int) = 0.009 ± 0.023`: collocation density has no
+detectable effect over 60–240 points. The only high-VIF pair is
+`log σ_prior` and `log E_fit` (`r = −0.95`, VIF 12.1/12.3), which is the
+confound the earlier uncontrolled comparison could not separate. Residuals:
+skew 0.12, excess kurtosis −0.59, `max|standardised| = 2.16`, Durbin–Watson
+0.90; Cook's maximum 0.105 with 5 of 81 runs above `4/n`; the largest
+leave-one-out movement in `γ_σ` is 0.035. The coefficient is not driven by a
+single observation.
+
+**Q6-C — does fit quality stay negatively associated with `κ`?** [measured]
+No. After controlling for prior scale, `β(E_fit) = −0.0014 ± 0.055` (95% CI
+`[−0.111, 0.108]`, `p = 0.98`); the seed-mean model gives `−0.046 ± 0.076`.
+The raw fit/`κ` association (C4) is therefore **mediated by prior scale**, not
+an independent driver: better-fitting runs also use broader priors, and once
+`σ_prior` is in the model the fit error adds nothing. Optimiser strata agree:
+Adam 1.933 ± 0.037, L-BFGS 2.025 ± 0.037; the pooled L-BFGS shift is
+`−0.059 ± 0.043`. The 2D stratum gives 1.886 ± 0.050.
+
+**Q6-D — measured validity radius vs `κ⁻²`.** [measured] Across all 145 runs,
+`α*_meas / κ⁻²` has mean 0.992, median 1.025, SD 0.277, range 0.366–1.775;
+only 17% of runs fall within ±10% and 51% within ±20%. The log–log slope of
+measured `α*` on `κ` is `−2.143 ± 0.016` (95% CI `[−2.174, −2.112]`), so `−2`
+is rejected (`p = 4.4e-16`). The local log–log slope of `τ(α)` at the crossing
+is `0.5001 ± 0.0008`, i.e. `τ` is locally `√α`; the deviation comes from
+extrapolating the four-point secant `κ` to `τ=1`, not from a different local
+exponent. Stratum means: matched 0.927, factorial 0.975, optimiser 1.047,
+parameterisation 1.163, 2D 0.911.
+
+**The width-based inference disagrees.** [measured] Treating the width trend as
+an indirect measurement of `γ_σ` (fixed-prior slope 0.652, NTK slope −0.613)
+gives `2.53 ± 0.20` (95% CI `[2.13, 2.93]`), inconsistent with the matched
+value 1.86. Width also changes the function-space prior and the fit quality, so
+the width slope does not isolate `σ_prior`. This is the empirical justification
+for fitting the law separately per controlled configuration: inferred values
+from other designs are not interchangeable with the matched estimate.
+
+**The validity radius inherits the law directly.** [measured] Because the
+matched design varies `σ_prior` alone, the slope of `log α*` on `log σ_prior`
+is a direct measurement, independent of `κ`: `d log α*/d log σ_prior =
+−4.05 ± 0.04` over 25 runs. This is consistent with the composition
+`α* ≈ κ⁻²` and `κ ∝ σ^1.86` (which predicts `−4.04`), and the factorial
+`σ`-only fit gives `−4.12`. So the efficacy of the method degrades as roughly
+`σ_prior^-4`: doubling the prior scale shrinks the region of valid tangent
+approximation by about `2^4 ≈ 16×`. This is the quantitative statement a reader
+can act on, and it is stable whether `α*` is read off directly or derived from
+`γ_σ` times the `α*`–`κ` slope.
+
+**Interpretation.** [inferred] The scaling law is real and survives controls,
+but it is not exactly quadratic: `κ ∝ σ_prior^1.86` in the clean matched design
+and `1.91–1.92` once parameter count is included; `σ_prior^2` lies outside the
+matched CI. Collocation density does not matter; parameter count matters
+weakly and sub-linearly. The apparent dependence of `κ` on fit quality is a
+prior-scale confound. The validity radius satisfies `α* ≈ κ⁻²` on average but
+with a factor-2–3 per-run error and a mild systematic drift (measured `α*`
+smaller than predicted at large `κ`). The paper should therefore quote
+`κ ∝ σ^1.9` and treat `α* = κ⁻²` as a scaling approximation with stated
+scatter, not an identity.
+
+**Decision.** D022–D024.
+
+**Next.** Rewrite the central claim around the validated law and the Q9
+partial-repair caveat.
+
+---
+
 ## 6. Artefact index
 
 | Path | Contents |
@@ -1048,9 +1320,12 @@ advertises the documented full-run config (`datasets=30`, `workers=16`,
 | `experiments/q2_seeds.py` | Q2: 5 seeds × {Adam, L-BFGS} |
 | `experiments/q3_ntk_scaling.py` | Q3: fixed prior vs NTK parameterisation, widths 16/32/64 |
 | `experiments/q4_fourier.py` | Q4: tanh MLP vs Fourier-feature MLP |
+| `experiments/q9_non_gaussian.py` | Q9: INSP prior, function-space and shrinkage controls, calibration |
+| `experiments/q9_2d.py` | Q9: 2D confirmation on the Q11 Poisson problem |
+| `experiments/q6_scaling.py` | Q6: matched prior sweep, factorial design, HC3 regressions, diagnostics, independent `α*` |
 | `experiments/pde2d.py` | 2D Poisson problem (`-Δu = f`, Dirichlet) and trainer |
 | `experiments/q11_2d.py` | Q11: 2D mode sweep and collocation sweep |
-| `experiments/verify_worklog.py` | Cross-checks every number quoted here against the JSON (140/140 pass) |
+| `experiments/verify_worklog.py` | Cross-checks every number quoted here against the JSON (241/241 pass) |
 | `experiments/results/study_results.json` | A, B, C, D(`σ_y=0.01`), E; `provenance` records the invocation |
 | `experiments/results/study_results_sigmay001.json` | D at `σ_y=0.001` |
 | `experiments/results/study_results_sigmay01.json` | **stale duplicate** of the current full run; not regenerated, do not use |
@@ -1064,12 +1339,17 @@ advertises the documented full-run config (`datasets=30`, `workers=16`,
 | `experiments/results/q3_ntk_scaling.json` | Widths 16/32/64 × {fixed, NTK} prior |
 | `experiments/results/q4_fourier.json` | tanh + 4 Fourier configurations |
 | `experiments/results/q11_2d.json` | 2D modes `k`=1/2/4 and collocation sweep |
+| `experiments/results/q9_non_gaussian.json` | Q9 1D: prior-only diagnostics, 11 method posteriors, calibration |
+| `experiments/results/q9_2d.json` | Q9 2D confirmation: 7 methods, 2 seeds |
+| `experiments/results/q6_scaling.json` | Q6: 145 runs, all regressions and diagnostics, per-stratum validity ratio |
 | `experiments/results/fig1_validity_radius.png` | `τ(α)` with fitted exponent; covariance error |
 | `experiments/results/fig2_contraction.png` | `τ` and std ratios vs prior |
 | `experiments/results/fig3_reliability.png` | Coverage vs nominal |
 | `experiments/results/fig4_ppc.png` | Residual PPC vs posterior scale |
 | `experiments/results/fig5_second_order.png` | `τ_k` slopes, covariance error, Jacobian spectrum |
 | `experiments/results/fig6_robustness.png` | Q2 κ by seed/optimiser, Q3 width/prior, Q4 architecture, Q11 2D |
+| `experiments/results/fig7_q9_prior.png` | Q9: PPC vs fit, exact vs 1st-order width, null/row ratio, 2D |
+| `experiments/results/fig8_q6_scaling.png` | Q6: matched sweep, `γ_σ` forest, residuals, QQ, Cook's, validity ratio |
 
 ---
 
@@ -1125,6 +1405,13 @@ python experiments/q11_2d.py --modes 1 2 4 --n-int 24 --n-bc 48 \
     --steps 3000 --lbfgs-iters 3000 --optimizer adam+lbfgs --workers 3 \
     --colloc-nints 16 20 24
 
+# Q9: null-space prior (~4 min)
+python experiments/q9_non_gaussian.py --part all --workers 10 --out q9_non_gaussian.json
+python experiments/q9_2d.py --workers 4 --out q9_2d.json
+
+# Q6: scaling law, 145 runs (~5 min)
+python experiments/q6_scaling.py --workers 10 --out q6_scaling.json
+
 python experiments/make_figures.py
 python experiments/verify_worklog.py
 ```
@@ -1167,3 +1454,11 @@ retraction.
     σ.** Fourier features change the function-space prior scale, so the
     `10⁴`–`10⁶` PPCs should be read as "much greater than one", not as a
     calibrated comparison with tanh's 116.
+11. **The scaling exponent is 1.86, not 2.** The matched-design 95% CI
+    `[1.810, 1.917]` excludes 2 (`p = 2.5e-5`). Do not write `κ ∝ σ²` as an
+    exact law; write `κ ∝ σ^1.9` and state the CI. The width-based inference
+    (2.53) is inconsistent and must not be substituted for the matched sweep.
+12. **`α* = κ⁻²` is an average, not a per-run identity.** Across 145 runs the
+    ratio has SD 0.28 and only 17% of runs fall within ±10%; large-`κ` runs sit
+    systematically below the prediction. Report the scatter with any `α*`
+    quote.

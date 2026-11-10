@@ -165,5 +165,44 @@
     "missing_in_new": [],
     "extra_in_new": [],
     "metadata_drift": []
+  },
+  {
+    "file": "q9_non_gaussian.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 3732,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": []
+  },
+  {
+    "file": "q9_2d.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 417,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": []
+  },
+  {
+    "file": "q6_scaling.json",
+    "written_during_audit": true,
+    "status": "MATCH",
+    "numeric_leaves": 9762,
+    "worst_rel": 0.0,
+    "worst_key": null,
+    "n_bad": 0,
+    "bad_examples": [],
+    "missing_in_new": [],
+    "extra_in_new": [],
+    "metadata_drift": []
   }
 ]

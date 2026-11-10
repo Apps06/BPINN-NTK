@@ -38,6 +38,9 @@ EXPECTED = [
     "q3_ntk_scaling.json",
     "q4_fourier.json",
     "q11_2d.json",
+    "q9_non_gaussian.json",
+    "q9_2d.json",
+    "q6_scaling.json",
 ]
 
 IGNORE_KEYS = ("runtime",)

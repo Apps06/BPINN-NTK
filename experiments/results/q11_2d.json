@@ -20,7 +20,7 @@
     ],
     "out": "q11_2d.json"
   },
-  "runtime_s": 73.3,
+  "runtime_s": 138.0,
   "rows": [
     {
       "mode": 1,
@@ -31,7 +31,7 @@
       "signal_rms": 0.03411661715778312,
       "fit_max_err": 0.001311450184300983,
       "fit_over_signal": 0.03844021751147734,
-      "train_s": 29.91,
+      "train_s": 77.64,
       "rank_1e8": 69,
       "null_dim": 268,
       "participation_ratio": 5.5892856840900595,
@@ -62,7 +62,7 @@
       "signal_rms": 0.008529154289445779,
       "fit_max_err": 0.0011290435810393795,
       "fit_over_signal": 0.1323746227028031,
-      "train_s": 29.12,
+      "train_s": 77.11,
       "rank_1e8": 99,
       "null_dim": 238,
       "participation_ratio": 8.633215099829625,
@@ -93,7 +93,7 @@
       "signal_rms": 0.0021322885723614455,
       "fit_max_err": 0.003480574792036669,
       "fit_over_signal": 1.632318832052848,
-      "train_s": 28.81,
+      "train_s": 76.45,
       "rank_1e8": 187,
       "null_dim": 150,
       "participation_ratio": 16.277854889713502,

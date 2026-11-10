@@ -10,4 +10,4 @@ Q11 - 2D Poisson
     n_int=20  rows= 592  fit/sig=  0.191  rank=108  PR= 7.74  decay=0.805
     n_int=24  rows= 768  fit/sig=  0.132  rank= 99  PR= 8.63  decay=0.816
 
-saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q11_2d.json  (73s)
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\q11_2d.json  (138s)

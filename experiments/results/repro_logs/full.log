@@ -76,4 +76,4 @@ PART E - posterior predictive check on the physics residual
   alpha=0.1      chi2/dof: map=0.0793 mean=     1.46 median=      1.1 frac>10=0.01
   alpha=1        chi2/dof: map=0.0793 mean=      109 median=       73 frac>10=0.98
 
-saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\study_results.json   (369s)  parts=['part_a', 'part_b', 'part_c', 'part_d', 'part_e']
+saved -> D:\Documents\College\RVCE\EL\BPINN-NTK\experiments\results\study_results.json   (305s)  parts=['part_a', 'part_b', 'part_c', 'part_d', 'part_e']

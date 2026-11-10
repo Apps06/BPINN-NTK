@@ -1,5 +1,6 @@
 """Cross-check the numbers quoted in WORKLOG.md against the JSON results."""
 import json
+import sys
 
 main = json.load(open("experiments/results/study_results.json"))
 low = json.load(open("experiments/results/study_results_sigmay001.json"))
@@ -316,8 +317,239 @@ chk("E014 Q11 colloc n=24 rank", coll[24]["rank_1e8"], 99, 0.0)
 chk("E014 Q11 colloc n=16 PR", coll[16]["participation_ratio"], 7.25, 0.01)
 chk("E014 Q11 colloc n=24 PR", coll[24]["participation_ratio"], 8.63, 0.01)
 
+# ---------------------------------------------------------------------------
+# E016 — Q9: a valid data-independent null-space prior
+# ---------------------------------------------------------------------------
+
+q9 = json.load(open("experiments/results/q9_non_gaussian.json"))
+q9m = q9["main"]
+q9c = q9["calibration"]
+
+# function-space priors leave every posterior metric at the base value
+for name, want_ppc in (("u_prior", 108.85), ("H1_prior", 109.03)):
+    chk(f"E016 {name} PPC", q9m[name]["posterior"]["ppc"], want_ppc, 0.001)
+    assert abs(q9m[name]["posterior"]["post_var_ratio"]
+               - q9m["base"]["posterior"]["post_var_ratio"]) < 1e-3
+checks.append((True, "E016 u/H1 posterior null/row ratio equals base",
+               q9m["u_prior"]["posterior"]["post_var_ratio"],
+               q9m["base"]["posterior"]["post_var_ratio"]))
+assert abs(q9m["u_prior"]["prior"]["field_energy_null"]) < 1e-15
+assert abs(q9m["H1_prior"]["prior"]["field_energy_null"]) < 1e-14
+checks.append((True, "E016 function-space prior energy in null ~ 0",
+               abs(q9m["H1_prior"]["prior"]["field_energy_null"]), 0.0))
+
+chk("E016 base PPC", q9m["base"]["posterior"]["ppc"], 108.88, 0.001)
+chk("E016 base kappa", q9m["base"]["posterior"]["kappa"]["mean"], 61.74, 0.01)
+chk("E016 base alpha*", q9m["base"]["posterior"]["alpha_star"]["mean"],
+    2.70e-4, 0.02)
+chk("E016 base fit", q9m["base"]["posterior"]["max_err"]["mean"], 6.40e-4, 0.02)
+chk("E016 base post null/row", q9m["base"]["posterior"]["post_var_ratio"],
+    1.94, 0.01)
+
+chk("E016 oracle PPC", q9m["oracle"]["posterior"]["ppc"], 13.61, 0.01)
+chk("E016 oracle kappa", q9m["oracle"]["posterior"]["kappa"]["mean"],
+    20.91, 0.01)
+chk("E016 oracle alpha*", q9m["oracle"]["posterior"]["alpha_star"]["mean"],
+    2.34e-3, 0.02)
+chk("E016 oracle fit", q9m["oracle"]["posterior"]["max_err"]["mean"],
+    5.86e-4, 0.02)
+
+chk("E016 INSP3 PPC", q9m["insp3"]["posterior"]["ppc"], 13.23, 0.01)
+chk("E016 INSP3 kappa", q9m["insp3"]["posterior"]["kappa"]["mean"],
+    20.08, 0.01)
+chk("E016 INSP3 alpha*", q9m["insp3"]["posterior"]["alpha_star"]["mean"],
+    2.50e-3, 0.02)
+chk("E016 INSP3 fit", q9m["insp3"]["posterior"]["max_err"]["mean"],
+    9.21e-4, 0.02)
+chk("E016 INSP3 post null/row", q9m["insp3"]["posterior"]["post_var_ratio"],
+    1.23, 0.01)
+chk("E016 INSP3 prior null/row", q9m["insp3"]["prior"]["prior_var_ratio"],
+    0.55, 0.01)
+chk("E016 INSP3 init/MAP null overlap",
+    q9m["insp3"]["prior"]["init_null_overlap"], 0.975, 0.002)
+
+chk("E016 INSP1 PPC", q9m["insp1"]["posterior"]["ppc"], 36.00, 0.01)
+chk("E016 INSP1 kappa", q9m["insp1"]["posterior"]["kappa"]["mean"],
+    34.37, 0.01)
+chk("E016 INSP10 PPC", q9m["insp10"]["posterior"]["ppc"], 4.45, 0.01)
+chk("E016 INSP10 kappa", q9m["insp10"]["posterior"]["kappa"]["mean"],
+    10.57, 0.01)
+chk("E016 Student-t INSP PPC", q9m["insp_t4"]["posterior"]["ppc"],
+    15.77, 0.01)
+chk("E016 Student-t INSP kappa", q9m["insp_t4"]["posterior"]["kappa"]["mean"],
+    22.23, 0.01)
+chk("E016 G2 PPC", q9m["g2"]["posterior"]["ppc"], 72.69, 0.01)
+chk("E016 G2 prior null/row", q9m["g2"]["prior"]["prior_var_ratio"],
+    0.36, 0.01)
+chk("E016 random PPC", q9m["random"]["posterior"]["ppc"], 8.32, 0.01)
+chk("E016 iso012 PPC", q9m["iso012"]["posterior"]["ppc"], 14.05, 0.01)
+chk("E016 random post row variance",
+    q9m["random"]["posterior"]["post_var_row"], 5.45e-3, 0.02)
+chk("E016 iso012 post row variance",
+    q9m["iso012"]["posterior"]["post_var_row"], 7.63e-3, 0.02)
+chk("E016 INSP3 post row variance",
+    q9m["insp3"]["posterior"]["post_var_row"], 8.64e-3, 0.02)
+
+# first-order predictive invariant, exact predictive reduced not fixed
+for name in ("base", "u_prior", "H1_prior", "insp3"):
+    chk(f"E016 {name} 1st width95",
+        q9c[name]["methods"]["1st"]["width95"], 0.0042, 0.01)
+chk("E016 base 1st cov95", q9c["base"]["methods"]["1st"]["coverage"]["0.95"],
+    0.935, 0.005)
+chk("E016 base exact width95", q9c["base"]["methods"]["exact"]["width95"],
+    1.1345, 0.01)
+chk("E016 u exact width95", q9c["u_prior"]["methods"]["exact"]["width95"],
+    1.1346, 0.01)
+chk("E016 H1 exact width95", q9c["H1_prior"]["methods"]["exact"]["width95"],
+    1.1344, 0.01)
+chk("E016 INSP3 exact width95", q9c["insp3"]["methods"]["exact"]["width95"],
+    0.3890, 0.01)
+chk("E016 oracle exact width95", q9c["oracle"]["methods"]["exact"]["width95"],
+    0.3789, 0.01)
+chk("E016 INSP3 exact NLL", q9c["insp3"]["methods"]["exact"]["nll"],
+    -1.3839, 0.01)
+chk("E016 oracle exact NLL", q9c["oracle"]["methods"]["exact"]["nll"],
+    -1.4143, 0.01)
+chk("E016 random 1st cov95",
+    q9c["random"]["methods"]["1st"]["coverage"]["0.95"], 0.919, 0.005)
+chk("E016 iso012 1st cov95",
+    q9c["iso012"]["methods"]["1st"]["coverage"]["0.95"], 0.931, 0.005)
+
+# the kappa exponent is unchanged by the prior
+for name, want in (("base", 0.4879), ("insp3", 0.4898), ("oracle", 0.4913)):
+    chk(f"E016 {name} kappa slope", q9m[name]["posterior"]["kappa_slope"],
+        want, 0.005)
+    chk(f"E016 {name} local kappa slope",
+        q9m[name]["posterior"]["kappa_local_slope"], 0.4994, 0.002)
+
+q92 = json.load(open("experiments/results/q9_2d.json"))
+q92s = q92["summary"]
+chk("E016 2D base kappa", q92s["base"]["kappa"], 344.07, 0.01)
+chk("E016 2D base alpha*", q92s["base"]["alpha_star"], 8.49e-6, 0.02)
+chk("E016 2D base fit/signal", q92s["base"]["fit_over_signal"], 0.0389, 0.02)
+chk("E016 2D INSP1 kappa", q92s["insp1"]["kappa"], 222.43, 0.01)
+chk("E016 2D INSP1 fit/signal", q92s["insp1"]["fit_over_signal"],
+    0.0399, 0.02)
+chk("E016 2D INSP3 kappa", q92s["insp3"]["kappa"], 160.05, 0.01)
+chk("E016 2D INSP3 alpha*", q92s["insp3"]["alpha_star"], 3.91e-5, 0.02)
+chk("E016 2D INSP3 fit/signal", q92s["insp3"]["fit_over_signal"],
+    0.0619, 0.02)
+chk("E016 2D INSP3 overlap", q92s["insp3"]["init_null_overlap"], 0.897, 0.005)
+chk("E016 2D oracle kappa", q92s["oracle"]["kappa"], 166.42, 0.01)
+
+# ---------------------------------------------------------------------------
+# E017 — Q6: validating the kappa scaling law
+# ---------------------------------------------------------------------------
+
+q6 = json.load(open("experiments/results/q6_scaling.json"))
+q6r = q6["regressions"]
+q6v = q6["validity"]
+
+# Q6-B: matched prior-scale sweep, the cleanest test
+ms = q6r["matched_sigma"]
+chk("E017 matched gamma_sigma", ms["beta"]["log sigma_prior"], 1.86354, 0.002)
+chk("E017 matched gamma_sigma se", ms["se_hc3"]["log sigma_prior"], 0.02598, 0.05)
+chk("E017 matched R2", ms["r2"], 0.99634, 0.001)
+chk("E017 matched VIF", ms["vif"]["log sigma_prior"], 1.0, 0.01)
+checks.append((not ms["gamma_sigma_equals_2"]["contains_2"],
+               "E017 matched gamma_sigma=2 rejected",
+               ms["gamma_sigma_equals_2"]["p"], 1e-3))
+chk("E017 matched gamma_sigma seed means",
+    q6r["matched_sigma_configmeans"]["beta"]["log sigma_prior"], 1.8631, 0.005)
+
+# Q6-A: diagnostics on the factorial model with all controls
+ff = q6r["factorial_full"]
+chk("E017 factorial_full gamma_sigma", ff["beta"]["log sigma_prior"], 1.91393, 0.002)
+chk("E017 factorial_full R2", ff["r2"], 0.99074, 0.001)
+chk("E017 factorial_full VIF sigma", ff["vif"]["log sigma_prior"], 12.1054, 0.01)
+chk("E017 factorial_full VIF fit", ff["vif"]["log E_fit"], 12.3183, 0.01)
+chk("E017 factorial_full corr(sigma,fit)", ff["corr"][0][3], -0.94949, 0.002)
+chk("E017 factorial_full Cook max", ff["cooks"]["max"], 0.104658, 0.01)
+chk("E017 factorial_full Cook threshold", ff["cooks"]["threshold"], 0.0493827, 0.001)
+chk("E017 factorial_full LOO max delta gamma",
+    ff["leave_one_out"]["log sigma_prior"]["max_abs_delta"], 0.035314, 0.01)
+chk("E017 factorial_full residual kurtosis",
+    ff["resid"]["excess_kurtosis"], -0.59203, 0.01)
+
+# Q6-C: does fit quality stay associated with kappa after prior scale?
+fit = ff["fit_quality_test"]
+chk("E017 gamma_fit estimate", fit["estimate"], -0.0014138, 0.05)
+chk("E017 gamma_fit CI upper (not negative)", fit["ci95"][1], 0.10840, 0.01)
+checks.append((not fit["substantially_negative"],
+               "E017 gamma_fit not substantially negative", fit["estimate"], 0.0))
+chk("E017 gamma_fit seed means",
+    q6r["factorial_full_configmeans"]["fit_quality_test"]["estimate"],
+    -0.045903, 0.05)
+
+# parameter count and collocation density
+fn = q6r["factorial_sigma_np_nint"]
+chk("E017 factorial gamma_sigma with n_p,N_int",
+    fn["beta"]["log sigma_prior"], 1.91597, 0.002)
+chk("E017 beta_parameter_count", fn["beta"]["log n_p"], 0.41437, 0.005)
+chk("E017 beta_collocation", fn["beta"]["log N_int"], 0.0093645, 0.05)
+chk("E017 factorial VIF n_p", fn["vif"]["log n_p"], 1.0, 0.01)
+
+# optimiser and dimension strata
+chk("E017 Adam gamma_sigma", q6r["optim_adam"]["beta"]["log sigma_prior"],
+    1.93325, 0.002)
+chk("E017 L-BFGS gamma_sigma", q6r["optim_lbfgs"]["beta"]["log sigma_prior"],
+    2.02468, 0.002)
+chk("E017 2D gamma_sigma", q6r["dim2_sigma"]["beta"]["log sigma_prior"],
+    1.88610, 0.002)
+
+# Q6-D: independent validity radius
+vo = q6v["overall"]
+chk("E017 validity ratio mean", vo["ratio_mean"], 0.99211, 0.002)
+chk("E017 validity ratio median", vo["ratio_median"], 1.02500, 0.002)
+chk("E017 validity within 10pct", vo["fraction_within_10pct"], 0.17241, 0.01)
+chk("E017 validity within 20pct", vo["fraction_within_20pct"], 0.51034, 0.01)
+chk("E017 validity slope", vo["log_alpha_vs_log_kappa_slope"], -2.14273, 0.002)
+chk("E017 validity slope se", vo["slope_se"], 0.015609, 0.02)
+chk("E017 validity matched ratio mean", q6v["matched"]["ratio_mean"],
+    0.92659, 0.005)
+chk("E017 validity local tau slope", vo["tau_slope_mean"], 0.50007, 0.002)
+assert vo["slope_equals_minus2_p"] < 1e-6
+checks.append((True, "E017 validity slope = -2 rejected",
+               vo["slope_equals_minus2_p"], 1e-6))
+
+# width-based inference is inconsistent with the matched estimate
+im = q6r["implied_gamma_from_width_regimes"]
+chk("E017 implied gamma from width regimes", im["gamma_sigma_implied"],
+    2.52970, 0.002)
+chk("E017 implied gamma se", im["se"], 0.20192, 0.02)
+assert im["ci95"][0] > 2.0
+checks.append((True, "E017 width-inferred gamma excludes matched 1.86",
+               im["ci95"][0], 2.0))
+
+# Derived from rows (no rerun): alpha* inherits the prior-scale law directly.
+# matched design varies sigma_prior alone, so the slope of log alpha* on
+# log sigma_prior is a direct measurement of the validity-radius scaling.
+import math as _math
+
+_matched = [r for r in q6["rows"] if r["part"] == "matched"]
+_lx = [_math.log(r["sigma_prior"]) for r in _matched]
+_ly = [_math.log(r["alpha_star_measured"]) for r in _matched]
+_n = len(_lx)
+_mx = sum(_lx) / _n
+_my = sum(_ly) / _n
+_sxx = sum((x - _mx) ** 2 for x in _lx)
+_sxy = sum((x - _mx) * (y - _my) for x, y in zip(_lx, _ly))
+_slope = _sxy / _sxx
+_intercept = _my - _slope * _mx
+_resid = [y - (_intercept + _slope * x) for x, y in zip(_lx, _ly)]
+_s2 = sum(e ** 2 for e in _resid) / (_n - 2)
+_slope_se = _math.sqrt(_s2 / _sxx)
+
+chk("E017 d log alpha* / d log sigma (matched)", _slope, -4.0543, 0.001)
+chk("E017 d log alpha* / d log sigma se", _slope_se, 0.0367, 0.05)
+# Consistency: gamma_sigma x (log alpha* vs log kappa slope) should reproduce it.
+chk("E017 alpha* slope implied by gamma x kappa slope",
+    q6r["matched_sigma"]["beta"]["log sigma_prior"]
+    * q6v["matched"]["log_alpha_vs_log_kappa_slope"], -4.0438, 0.002)
+
 bad = [c for c in checks if not c[0]]
 for ok, label, got, want in checks:
     print(("PASS " if ok else "FAIL ") + f"{label}: got {got:.6g}, want {want:.6g}")
 print()
 print(f"{len(checks) - len(bad)}/{len(checks)} checks passed")
+sys.exit(1 if bad else 0)
