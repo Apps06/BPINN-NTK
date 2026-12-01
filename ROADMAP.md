@@ -1,26 +1,39 @@
 # ROADMAP — the argument, and what is still unearned
 
-Status: 2026-11-10. Two PDEs (1D/2D Poisson), two architectures (tanh and
-Fourier-feature MLPs), 5 seeds, 2 optimisers, fixed and NTK prior scaling, and
-a controlled prior-scale design with 145 runs. Every number below is from
-`experiments/results/*.json` and is checked by `experiments/verify_worklog.py`
-(241 checks).
+Status: 2026-12-01. Linear 1D/2D Poisson, nonlinear 1D viscous Burgers, **3D
+incompressible Navier–Stokes up to 508,814 parameters**, ill-posed and
+under-determined PDEs, two architectures (tanh and Fourier-feature MLPs), 5
+seeds, 2 optimisers, fixed and NTK prior scaling, a controlled 145-run
+prior-scale design, a 16-run multi-chain HMC ground-truth benchmark (0
+divergences, R-hat ≤ 1.026), and a 508k-parameter scalable-Laplace comparison
+(Exact Dual-SVD, Row-Space Subspace, KFAC, Diagonal GGN, Last-Layer). Every
+number below is from `experiments/results/*.json` and is checked by
+`experiments/verify_worklog.py` (284 checks).
 
 ---
 
 ## Central claim
 
-A first-order (tangent/NTK) Gaussian approximation to a Bayesian PINN's
-posterior can have severe weakly constrained or null directions that are not
-captured by conventional Gaussian function-space priors. Second-order
-propagation improves the predictive covariance but does not, by itself, resolve
-the null-space limitation. The mechanism persists across the tested
-configurations — seed, optimiser, width and prior parameterisation,
-architecture, and spatial dimension — although its quantitative expression
-varies: `κ ∝ σ_prior^1.9`, `α* ≈ κ⁻²` with a factor-2–3 per-run error band, and
-a null-space share of 0.81–0.99 of the squared function change. A valid,
-data-independent weight-space prior can act on the null space, but the repair
-is partial and carries a measurable fit cost.
+In a Bayesian PINN, the physics-consistent weight set `M_phys = {θ : R(θ) ≈ 0}`
+is a curved, high-codimension manifold whose tangent space is `null(J_res)`.
+Gold-standard HMC moves `O(σ_prior √p)` along `M_phys` while keeping the PDE
+residual `PPC ≈ 0.1`. By contrast, Euclidean weight-space Laplace (both GGN and
+indefinite exact Hessian) steps straight off `M_phys` tangentially, causing
+nonlinear weight draws to violate the PDE by 10–100× (`PPC = 66–184`) and
+over-estimate predictive uncertainty by **47–91× vs HMC** (or **128–2269×** for
+exact Hessian), obeying `τ(α) = κ√α` with `κ ∝ σ_prior^1.86` and
+`α* ∝ σ_prior^-4.05`. No first-order Gaussian function-space prior (`u`, `H¹`)
+can constrain `null(J_res)` (`10^-20`–`10^-16` energy, even on nonlinear
+Burgers). **Crucially, HMC separates two regimes for Linearised Laplace (LLA):**
+on determined or data-pinned PDEs (forward Poisson, partial-BC Poisson,
+nonlinear Burgers), LLA matches true HMC within **1–9%** in predictive std
+because the curved null manifold consists of function-preserving symmetries;
+on genuinely **under-determined** PDEs (missing BC, no interior data), LLA
+genuinely fails against HMC (**0.68×** std, **2.14σ** mean shift), where
+residual-matched manifold retraction (`MC`) achieves the best covariance error
+(`0.398` vs LLA `0.570`). Training-time null-space priors (INSP) act as a
+diagnostic probe confirming null-space precision is the active lever, but do
+not beat isotropic shrinkage in high-codimension networks (`96%` null).
 
 ---
 

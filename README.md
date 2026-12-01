@@ -36,6 +36,11 @@ python experiments/q11_2d.py --modes 1 2 4 --n-int 24 --n-bc 48 --steps 3000 --l
 python experiments/q9_non_gaussian.py --part all --workers 10 --out q9_non_gaussian.json
 python experiments/q9_2d.py --workers 4 --out q9_2d.json
 python experiments/q6_scaling.py --workers 10 --out q6_scaling.json
+python experiments/q12_nonlinear_pde.py --workers 10
+python experiments/q9_fourier.py --workers 6
+python experiments/q7_fixed.py --workers 10
+python experiments/q13_hmc_reference.py --datasets 4 --chains 3 --warm 250 --samp 450 --thin 3 --n-lap 400 --n-mc 60 --workers 16
+python experiments/q14_3d_navier_stokes_500k.py
 python experiments/make_figures.py
 python experiments/verify_worklog.py
 ```

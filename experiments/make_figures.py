@@ -565,6 +565,141 @@ def fig_q6_scaling(q6):
     plt.close(fig)
 
 
+def fig_hmc_and_nonlinear(q13, q12):
+    if q13 is None:
+        return
+    settings = [s for s in ("poisson", "illposed", "underdet", "burgers")
+                if s in q13["summary"]]
+    methods = ["lla", "hess_lla", "rs", "mc", "laplace", "hess_nl"]
+    labels = {
+        "lla": "LLA (GGN)",
+        "hess_lla": "LLA (Exact Hess)",
+        "rs": "RS-Laplace",
+        "mc": "MC-Retraction",
+        "laplace": "Euclidean Laplace",
+        "hess_nl": "Exact-Hess NL",
+    }
+    colors = {
+        "lla": "#1f77b4",
+        "hess_lla": "#17becf",
+        "rs": "#ff7f0e",
+        "mc": "#2ca02c",
+        "laplace": "#d62728",
+        "hess_nl": "#9467bd",
+    }
+
+    fig, ax = plt.subplots(1, 3, figsize=(14.5, 4.3))
+    x = np.arange(len(settings))
+    w = 0.13
+
+    for i, m in enumerate(methods):
+        off = (i - (len(methods) - 1) / 2) * w
+        vals = [q13["summary"][s][m]["sd_ratio_vs_hmc"] for s in settings]
+        ax[0].bar(x + off, vals, width=w, color=colors[m], label=labels[m])
+    ax[0].axhline(1.0, color="k", ls="--", lw=1.0)
+    ax[0].set_yscale("log")
+    ax[0].set_xticks(x)
+    ax[0].set_xticklabels(settings)
+    ax[0].set_ylabel("predictive std / HMC std")
+    ax[0].set_title("A. Predictive scale vs HMC ground truth")
+    ax[0].legend(frameon=False, fontsize=7, ncol=2)
+    ax[0].grid(True, axis="y", which="both", alpha=0.25)
+
+    for i, m in enumerate(methods):
+        off = (i - (len(methods) - 1) / 2) * w
+        vals = [q13["summary"][s][m]["cov_err_vs_hmc"] for s in settings]
+        ax[1].bar(x + off, vals, width=w, color=colors[m], label=labels[m])
+    ax[1].set_yscale("log")
+    ax[1].set_xticks(x)
+    ax[1].set_xticklabels(settings)
+    ax[1].set_ylabel(r"$\|C - C_{\rm HMC}\|_F / \|C_{\rm HMC}\|_F$")
+    ax[1].set_title("B. Full covariance error vs HMC")
+    ax[1].grid(True, axis="y", which="both", alpha=0.25)
+
+    ppc_methods = ["hmc", "lla", "mc", "rs", "laplace", "hess_nl"]
+    ppc_colors = {"hmc": "#222222", **colors}
+    ppc_labels = {"hmc": "HMC (truth)", **labels}
+    for i, m in enumerate(ppc_methods):
+        off = (i - (len(ppc_methods) - 1) / 2) * w
+        vals = [q13["summary"][s][m]["ppc_mean"] for s in settings]
+        ax[2].bar(x + off, vals, width=w, color=ppc_colors[m], label=ppc_labels[m])
+    ax[2].axhline(1.0, color="k", ls="--", lw=1.0)
+    ax[2].set_yscale("log")
+    ax[2].set_xticks(x)
+    ax[2].set_xticklabels(settings)
+    ax[2].set_ylabel(r"PDE residual PPC ($\chi^2/\mathrm{dof}$)")
+    ax[2].set_title("C. Physics violation (oracle-free PPC)")
+    ax[2].legend(frameon=False, fontsize=7, ncol=2)
+    ax[2].grid(True, axis="y", which="both", alpha=0.25)
+
+    fig.tight_layout()
+    fig.savefig(RES / "fig9_hmc_reference.png", dpi=180, bbox_inches="tight")
+    plt.close(fig)
+
+
+def fig_3d_navier_stokes_500k(q14):
+    if q14 is None:
+        return
+    rows = q14["rows"]
+    params = [r["n_params"] for r in rows]
+    kappas = [r["kappa"] for r in rows]
+    nl_ratios = [r["nl_over_lla_sd"] for r in rows]
+
+    fig, ax = plt.subplots(1, 3, figsize=(14.5, 4.3))
+
+    ax[0].loglog(params, kappas, "o-", color="#1f77b4", lw=1.8, label=r"$\kappa$ (pre-sat)")
+    ax[0].loglog(params, nl_ratios, "s--", color="#d62728", lw=1.6,
+                 label="NL / LLA std at $\\alpha=1$")
+    ax[0].set_xlabel("parameter count $P$ (4-layer 3D Navier–Stokes PINN)")
+    ax[0].set_ylabel("scale factor")
+    ax[0].set_title(r"A. 3D Navier–Stokes ($3.4\mathrm{k} \to 508.8\mathrm{k}$ params)")
+    ax[0].legend(frameon=False, fontsize=8)
+    ax[0].grid(True, which="both", alpha=0.25)
+
+    alphas = [1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1.0]
+    for r in rows:
+        ax[1].loglog(
+            alphas, r["taus"], "o-", lw=1.4,
+            label=f"$P={r['n_params']:,}$ (slope {r['kappa_slope']:.3f})",
+        )
+    ax[1].axhline(1.0, color="crimson", ls="--", lw=1.1)
+    ax[1].set_xlabel(r"posterior scale $\alpha$")
+    ax[1].set_ylabel(r"nonlinearity index $\tau(\alpha)$")
+    ax[1].set_title(r"B. $\tau(\alpha)=\kappa\sqrt{\alpha}$ holds at $P=508{,}814$")
+    ax[1].legend(frameon=False, fontsize=7)
+    ax[1].grid(True, which="both", alpha=0.25)
+
+    sm = rows[-1].get("scalable_methods", {})
+    if sm:
+        m_keys = ["exact_ggn", "rs_subspace", "kfac_ggn", "diag_ggn", "last_layer"]
+        m_labs = ["Exact GGN\n(NL)", "Row-Space\n(NL)", "KFAC\n(NL / LLA)",
+                  "Diagonal\n(NL / LLA)", "Last-Layer\n(NL=LLA)"]
+        ppcs = [sm[k]["ppc_mean"] for k in m_keys]
+        lla_rat = [
+            1.0,
+            1.0,
+            sm["kfac_ggn"]["lla_sd_ratio_vs_exact_lla"],
+            sm["diag_ggn"]["lla_sd_ratio_vs_exact_lla"],
+            sm["last_layer"]["lla_sd_ratio_vs_exact_lla"],
+        ]
+        xx = np.arange(len(m_keys))
+        w = 0.35
+        ax[2].bar(xx - w / 2, ppcs, width=w, color="#d62728", label="3D NS PPC ($\\chi^2$/dof)")
+        ax[2].bar(xx + w / 2, lla_rat, width=w, color="#1f77b4", label="LLA std / Exact LLA")
+        ax[2].axhline(1.0, color="k", ls="--", lw=1.0)
+        ax[2].set_yscale("log")
+        ax[2].set_xticks(xx)
+        ax[2].set_xticklabels(m_labs, fontsize=7.5)
+        ax[2].set_ylabel("metric (log scale)")
+        ax[2].set_title(f"C. Scalable approximations at $P={rows[-1]['n_params']:,}$")
+        ax[2].legend(frameon=False, fontsize=7.5)
+        ax[2].grid(True, axis="y", which="both", alpha=0.25)
+
+    fig.tight_layout()
+    fig.savefig(RES / "fig10_3d_navier_stokes_500k.png", dpi=180, bbox_inches="tight")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     fig_validity_radius(DATA)
     fig_contraction(DATA)
@@ -575,4 +710,7 @@ if __name__ == "__main__":
                    _load("q4_fourier.json"), _load("q11_2d.json"))
     fig_q9_prior(_load("q9_non_gaussian.json"), _load("q9_2d.json"))
     fig_q6_scaling(_load("q6_scaling.json"))
+    fig_hmc_and_nonlinear(_load("q13_hmc_reference.json"),
+                          _load("q12_nonlinear_pde.json"))
+    fig_3d_navier_stokes_500k(_load("q14_3d_navier_stokes_500k.json"))
     print("wrote", sorted(p.name for p in RES.glob("fig*.png")))

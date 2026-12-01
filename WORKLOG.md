@@ -1294,6 +1294,125 @@ scatter, not an identity.
 **Next.** Rewrite the central claim around the validated law and the Q9
 partial-repair caveat.
 
+### E018 — 2026-12-01 — Nonlinear PDE (Q12), Fourier INSP, constant-SNR Q7, and HMC ground-truth reference (Q13)
+
+**Goal.** Close the remaining publication blockers: (1) test whether the
+null-space mechanism and function-space prior blindness survive a genuinely
+nonlinear PDE (1D steady viscous Burgers, ν=0.05); (2) test INSP on Fourier
+features and Burgers; (3) resolve the underfit high-complexity Q7 sweep at
+constant SNR; and (4) compare every Laplace variant (LLA, Euclidean weight
+sampling, Exact Hessian, RS-Laplace, MC-Retraction) against gold-standard
+multi-chain HMC across well-posed, ill-posed, under-determined, and nonlinear
+settings.
+
+**Ran.**
+- `python experiments/q12_nonlinear_pde.py --workers 10` (`q12_nonlinear_pde.json`)
+- `python experiments/q9_fourier.py --workers 6` (`q9_fourier.json`)
+- `python experiments/q7_fixed.py --workers 10` (`q7_fixed.json`)
+- `python experiments/q13_hmc_reference.py --datasets 4 --chains 3 --warm 250 --samp 450 --thin 3 --n-lap 400 --n-mc 60 --workers 16` (`q13_hmc_reference.json`)
+
+**Result.** [measured]
+- *Q12 Burgers (ν=0.05, advection ~3.2× diffusion, 5 seeds):* `base` gives
+  `fit=1.65e-2`, `κ=55.3` (slope `0.498`), `null_share=0.986`,
+  `cov_err_2nd=0.090`, `PPC=181.2` (`>10`: 97%). Function-space prior energy
+  in `null(J_res)`: `u=4.46e-20`, `u'=8.80e-19`, `u''=1.77e-16`; `u_prior` and
+  `H1_prior` leave `κ` (`55.0/55.4`) and `PPC` (`183.4/186.0`) unchanged.
+  `insp3` cuts `κ` to `23.1` and `PPC` to `32.0`, but `iso012` reaches `κ=20.1`
+  and `PPC=25.5`, and at `λ=10` (`insp10/oracle/random`) 1/5 seeds hits a
+  spurious nonlinear branch (`fit≈1.75`).
+- *Q9 Fourier (5 seeds):* `base` `κ=82.4`, `null_share=0.993`, `PPC=119,779`.
+  `u_prior`/`H1_prior` leave `κ` (`82.7/81.5`) unchanged. `insp3` cuts `κ` to
+  `33.7` (`PPC=19,231`), while `random` (`κ=24.3`, `PPC=9,350`) and `iso012`
+  (`κ=29.0`, `PPC=10,099`) shrink null variance just as hard because `null_dim`
+  is 96% of parameter space (`32/817`).
+- *Q7 constant-SNR (`q7_fixed.json`):* All 16 runs with `k ≤ 8` across
+  `σ_prior ∈ {0.2, 1.0}` and `width ∈ {32, 64}` fit to `<1.6%` error (`fit/sig`
+  `0.0001–0.0154`). Rank at `1e-8` grows `17 → 22 → 32 → 55` (`w=32`) vs
+  `16 → 21 → 33 → 57` (`w=64`) at `σ_prior=0.2` (and `18 → 60` vs `17 → 61` at
+  `σ_prior=1.0`). `k=16` still underfits (`17–28%`) on 2-layer tanh and is
+  scoped out.
+- *Q13 HMC reference (4 settings × 4 datasets × 3 chains; 0 divergences,
+  `max R-hat ≤ 1.026`, `min ESS = 316–450`):*
+  - `poisson` (determined): HMC `sd=2.92e-3`, `PPC=0.17`, `null_norm=3.55`
+    (vs Laplace `3.52`). **LLA** `sd/hmc=1.019`, `covErr=0.158`, `PPC=0.18`;
+    **Exact-Hess LLA** `1.008`, `covErr=0.124`. **Euclidean Laplace**
+    `90.96× HMC`, `PPC=109.0`; **Exact-Hess NL** `2269× HMC` (`8` neg eigs);
+    **RS** `11.1×`; **MC** `1.76×`, `PPC=0.29`.
+  - `illposed` (missing right BC, sensors `[0.05, 0.45]`): HMC `sd=7.65e-3`,
+    `PPC=0.14`. **LLA** `0.985×`, `covErr=0.084`; **MC** `1.046×`,
+    `covErr=0.273`, `PPC=0.18`; **Euclidean Laplace** `46.7×`, `PPC=77.3`.
+  - `underdet` (`u(0)=0` only, no data): HMC `sd=5.95e-2`, `PPC=0.09`. **LLA**
+    **under-estimates std (`0.681× HMC`, `shift=2.14σ`, `covErr=0.570`)** and
+    **Exact-Hess LLA** drops to `0.542×` (`covErr=0.742`), while **MC** gets
+    the lowest covariance error (`0.398`, `1.35×`, `PPC=1.83`) and **Euclidean
+    Laplace** still blows up (`8.54×`, `PPC=65.9`).
+  - `burgers` (nonlinear): HMC `sd=4.55e-3`, `PPC=0.12`. **LLA** `1.090×`,
+    `covErr=0.323`; **Exact-Hess LLA** `1.039×`, `covErr=0.225`; **Euclidean
+    Laplace** `71.3×`, `PPC=183.6`; **Exact-Hess NL** `128×` (`14` neg eigs);
+    **RS** `8.15×`; un-damped **MC** fails to converge cleanly (`23.1×`,
+    `PPC=15.4`).
+
+**Interpretation.** [inferred] Q13 resolves the most dangerous conceptual trap
+in the earlier draft: **do NOT call LLA "18–500× overconfident" on determined
+PDEs.** Against true HMC, LLA is within 1–9% on `poisson`, `illposed`, and
+`burgers` because HMC's `O(3.5)` null-space movement curves along the
+function-preserving symmetry manifold `M_phys` (`PPC ~ 0.12`), whereas
+Euclidean weight-space Laplace shoots off `M_phys` tangentially (`47–91×` too
+wide, `PPC ~ 77–184`) and Exact-Hessian weight sampling explodes (`128–2269×`,
+indefinite at the MAP). Conversely, on genuinely **under-determined** PDEs
+(`underdet`), LLA genuinely fails against HMC (`0.68×` std, `2.14σ` shift),
+and manifold retraction (`mc`) achieves the best covariance error (`0.398`).
+INSP should be framed strictly as a diagnostic probe, not a superior method
+over isotropic shrinkage in high-codimension networks.
+
+### E019 — 2026-12-01 — 508k-parameter 3D Incompressible Navier–Stokes & scalable Laplace (Q14)
+
+**Goal.** Eliminate the scale and PDE-dimensionality limitation (`321–4,353`
+params in 1D/2D) by testing the curved-manifold / null-space mechanism on 3D
+steady incompressible Navier–Stokes (ABC Beltrami vortex flow, ν=0.05, 4 coupled
+fields `(u,v,w,p)`, inertial advection ~6.4× diffusion) across three orders of
+magnitude (`3,428` → `50,564` → `199,428` → `508,814` parameters) under fan-in
+NNGP priors (`σ_l = 1/√fan_in`), and comparing Exact Dual-SVD Full-Network
+Laplace against Row-Space Subspace, KFAC, Diagonal GGN, and Last-Layer Laplace
+at `P = 508,814`.
+
+**Ran.** `python experiments/q14_3d_navier_stokes_500k.py` (`q14_3d_navier_stokes_500k.json`).
+
+**Result.** [measured]
+- *Dual-SVD exactness:* Exact dual-space LLA covariance matches dense `(P×P)`
+  inversion to `6.54e-12` at small `P`, and computes + factorises the exact
+  full-network `840 × 508,814` Jacobian at `P = 508,814` in `42.6s` on CPU.
+- *Scale sweep (`3.4k → 508.8k` params, 4-layer tanh MLPs, Adam+L-BFGS):*
+  - `W=32` (`3,428` params): `rmse/sig=0.0112`, `slope=0.500`, `κ=307.9`,
+    `null_share=0.817` (`75.50%` null), `nl/LLA=173.9×`, `PPC=10,782`.
+  - `W=128` (`50,564` params): `rmse/sig=0.0167`, `slope=0.499`, `κ=696.8`,
+    `null_share=0.920` (`98.34%` null), `nl/LLA=281.9×`, `PPC=19,162`.
+  - `W=256` (`199,428` params): `rmse/sig=0.0197`, `slope=0.498`, `κ=754.4`,
+    `null_share=0.958` (`99.58%` null), `nl/LLA=294.4×`, `PPC=32,308`.
+  - `W=410` (`508,814` params): `rmse/sig=0.0334`, `slope=0.499`, `κ=993.2`
+    (`α* ≈ 1.01e-6`), `null_share=0.970` (`99.83%` null), `nl/LLA=425.8×`,
+    `PPC=65,626`. At `α=1` on a 4-layer net under `σ_0=1`, `cov_err_2nd` stays
+    `1.20–2.81` because `tanh` enters higher-order saturation (`τ=481`).
+- *Scalable approximations at `P = 508,814`:*
+  - `exact_ggn` (NL): `nl/lin=425.8×`, `PPC=65,626` (`>10`: `1.00`).
+  - `rs_subspace` (NL): `nl/lin=65.1×`, `PPC=2,128` (`>10`: `1.00`), exact `1.000×` LLA.
+  - `kfac_ggn`: NL still explodes (`nl/lin=183.3×`, `PPC=55,884`), and even
+    **linearised KFAC** over-estimates Exact LLA std by `1.970×` (`covErr=2.172`).
+  - `diag_ggn`: even **linearised Diagonal GGN** is `38.21×` too wide vs Exact
+    LLA (`covErr=4,138`) with `PPC=591.2`.
+  - `last_layer` (`1,644` params): `τ=0.00`, `PPC=6.19` (`>10`: `0.00`), but
+    **under-estimates Exact LLA std by >2× (`0.452×`, `covErr=0.845`)**.
+
+**Interpretation.** [inferred] Every core law (`τ = κ√α` to three digits, `97%`
+null-space share, massive nonlinear weight-sampling physics violation) persists
+at half a million parameters on 3D nonlinear Navier–Stokes. Crucially, standard
+scalable BNN approximations (Diagonal GGN and KFAC) fail on PINNs *even when
+linearised* because differential operators couple weights across neurons and
+layers, while Last-Layer Laplace discards >54% of full-network epistemic spread.
+Because PINN collocation counts satisfy `M ≪ P` at large `P`, exact dual-space
+full-network LLA is both exact (`6.5e-12`) and fast (`43s` on CPU at `508.8k`
+parameters).
+
 ---
 
 ## 6. Artefact index

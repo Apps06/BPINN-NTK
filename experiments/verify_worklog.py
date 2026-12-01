@@ -547,6 +547,88 @@ chk("E017 alpha* slope implied by gamma x kappa slope",
     q6r["matched_sigma"]["beta"]["log sigma_prior"]
     * q6v["matched"]["log_alpha_vs_log_kappa_slope"], -4.0438, 0.002)
 
+# ---------------------------------------------------------------------------
+# E018 — Nonlinear PDE (Q12), Fourier INSP, constant-SNR Q7, HMC reference (Q13)
+# ---------------------------------------------------------------------------
+
+q12 = json.load(open("experiments/results/q12_nonlinear_pde.json"))["summary"]
+chk("E018 Q12 Burgers base kappa", q12["base"]["kappa"], 55.3, 0.01)
+chk("E018 Q12 Burgers base slope", q12["base"]["kappa_slope"], 0.498, 0.01)
+chk("E018 Q12 Burgers base null_share", q12["base"]["null_share"], 0.986, 0.01)
+chk("E018 Q12 Burgers base cov_err_2nd", q12["base"]["cov_err_2nd"], 0.090, 0.02)
+chk("E018 Q12 Burgers base PPC", q12["base"]["ppc_mean"], 181.2, 0.01)
+assert q12["base"]["null_energy_u"] < 1e-18
+assert q12["base"]["null_energy_d2u"] < 1e-15
+checks.append((True, "E018 Q12 Burgers null energy u,u',u'' < 1e-15",
+               q12["base"]["null_energy_d2u"], 1e-15))
+chk("E018 Q12 Burgers H1_prior kappa unchanged", q12["H1_prior"]["kappa"], 55.4, 0.01)
+chk("E018 Q12 Burgers insp3 kappa", q12["insp3"]["kappa"], 23.1, 0.01)
+chk("E018 Q12 Burgers iso012 kappa", q12["iso012"]["kappa"], 20.1, 0.01)
+
+q9f = json.load(open("experiments/results/q9_fourier.json"))["summary"]
+chk("E018 Q9 Fourier base kappa", q9f["base"]["kappa"], 82.4, 0.01)
+chk("E018 Q9 Fourier base null_share", q9f["base"]["null_share"], 0.993, 0.01)
+chk("E018 Q9 Fourier H1_prior kappa unchanged", q9f["H1_prior"]["kappa"], 81.5, 0.01)
+chk("E018 Q9 Fourier insp3 kappa", q9f["insp3"]["kappa"], 33.7, 0.01)
+chk("E018 Q9 Fourier random kappa", q9f["random"]["kappa"], 24.3, 0.01)
+
+q7f = json.load(open("experiments/results/q7_fixed.json"))["rows"]
+q7f_map = {(r["sigma_prior"], r["width"], r["mode"]): r for r in q7f}
+for sp in (0.2, 1.0):
+    for w in (32, 64):
+        for k in (1, 2, 4, 8):
+            assert q7f_map[(sp, w, k)]["well_fit"], (sp, w, k)
+checks.append((True, "E018 Q7 fixed all 16 k<=8 runs well_fit (<10%)", 16.0, 16.0))
+chk("E018 Q7 fixed sp=0.2 w=32 k=8 rank", q7f_map[(0.2, 32, 8)]["rank_1e8"], 55, 0.02)
+chk("E018 Q7 fixed sp=0.2 w=64 k=8 rank", q7f_map[(0.2, 64, 8)]["rank_1e8"], 57, 0.02)
+
+q13 = json.load(open("experiments/results/q13_hmc_reference.json"))["summary"]
+for s in ("poisson", "illposed", "underdet", "burgers"):
+    assert q13[s]["hmc_diag"]["total_divergences"] == 0, s
+    assert q13[s]["hmc_diag"]["max_rhat_f"] < 1.03, s
+checks.append((True, "E018 Q13 HMC 0 divergences & R-hat<1.03 all 4 settings",
+               max(q13[s]["hmc_diag"]["max_rhat_f"] for s in q13), 1.03))
+chk("E018 Q13 Poisson LLA sd/hmc", q13["poisson"]["lla"]["sd_ratio_vs_hmc"], 1.019, 0.01)
+chk("E018 Q13 Poisson Laplace sd/hmc", q13["poisson"]["laplace"]["sd_ratio_vs_hmc"], 90.96, 0.01)
+chk("E018 Q13 Illposed LLA sd/hmc", q13["illposed"]["lla"]["sd_ratio_vs_hmc"], 0.985, 0.01)
+chk("E018 Q13 Illposed MC sd/hmc", q13["illposed"]["mc"]["sd_ratio_vs_hmc"], 1.046, 0.01)
+chk("E018 Q13 Underdet LLA sd/hmc (under-covers)", q13["underdet"]["lla"]["sd_ratio_vs_hmc"], 0.681, 0.01)
+chk("E018 Q13 Underdet Hess-LLA sd/hmc", q13["underdet"]["hess_lla"]["sd_ratio_vs_hmc"], 0.542, 0.01)
+chk("E018 Q13 Underdet MC cov_err_vs_hmc", q13["underdet"]["mc"]["cov_err_vs_hmc"], 0.398, 0.02)
+chk("E018 Q13 Burgers LLA sd/hmc", q13["burgers"]["lla"]["sd_ratio_vs_hmc"], 1.090, 0.01)
+chk("E018 Q13 Burgers Laplace sd/hmc", q13["burgers"]["laplace"]["sd_ratio_vs_hmc"], 71.29, 0.01)
+assert q13["burgers"]["hessian"]["max_negative_eigs"] >= 10
+checks.append((True, "E018 Q13 Burgers exact Hessian indefinite (>=10 neg eigs)",
+               float(q13["burgers"]["hessian"]["max_negative_eigs"]), 10.0))
+
+# ---------------------------------------------------------------------------
+# E019 — 508k-parameter 3D Incompressible Navier-Stokes & scalable Laplace (Q14)
+# ---------------------------------------------------------------------------
+
+q14 = json.load(open("experiments/results/q14_3d_navier_stokes_500k.json"))
+assert q14["dual_svd_selftest_rel_err"] < 1e-11
+checks.append((True, "E019 Q14 dual-SVD exactness < 1e-11",
+               q14["dual_svd_selftest_rel_err"], 1e-11))
+q14_by_w = {r["width"]: r for r in q14["rows"]}
+assert q14_by_w[410]["n_params"] == 508814
+checks.append((True, "E019 Q14 max scale P = 508,814 (>500k)",
+               float(q14_by_w[410]["n_params"]), 508814.0))
+for w in (32, 128, 256, 410):
+    assert 0.495 <= q14_by_w[w]["kappa_slope"] <= 0.505, (w, q14_by_w[w]["kappa_slope"])
+    assert q14_by_w[w]["rmse_over_signal"] < 0.04, (w, q14_by_w[w]["rmse_over_signal"])
+checks.append((True, "E019 Q14 sqrt(alpha) slope in [0.495,0.505] all 4 scales (3.4k-508.8k)",
+               q14_by_w[410]["kappa_slope"], 0.5))
+chk("E019 Q14 508k rmse/signal", q14_by_w[410]["rmse_over_signal"], 0.0334, 0.02)
+chk("E019 Q14 508k kappa", q14_by_w[410]["kappa"], 993.2, 0.01)
+chk("E019 Q14 508k null_share", q14_by_w[410]["null_share"], 0.970, 0.01)
+chk("E019 Q14 508k nl/lla sd ratio", q14_by_w[410]["nl_over_lla_sd"], 425.8, 0.01)
+chk("E019 Q14 508k exact GGN PPC", q14_by_w[410]["ppc_mean"], 65625.6, 0.01)
+sm508 = q14_by_w[410]["scalable_methods"]
+chk("E019 Q14 508k KFAC NL PPC", sm508["kfac_ggn"]["ppc_mean"], 55884.1, 0.01)
+chk("E019 Q14 508k KFAC LLA sd/exact", sm508["kfac_ggn"]["lla_sd_ratio_vs_exact_lla"], 1.970, 0.01)
+chk("E019 Q14 508k Diag LLA sd/exact", sm508["diag_ggn"]["lla_sd_ratio_vs_exact_lla"], 38.21, 0.01)
+chk("E019 Q14 508k Last-Layer LLA sd/exact", sm508["last_layer"]["lla_sd_ratio_vs_exact_lla"], 0.452, 0.01)
+
 bad = [c for c in checks if not c[0]]
 for ok, label, got, want in checks:
     print(("PASS " if ok else "FAIL ") + f"{label}: got {got:.6g}, want {want:.6g}")
