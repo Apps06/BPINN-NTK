@@ -35,6 +35,7 @@ structured approximations used in practice:
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import math
 import time
@@ -60,8 +61,8 @@ OUT.mkdir(exist_ok=True)
 @dataclass
 class NavierStokes3D:
     nu: float = 0.05
-    n_int: int = 150       # 150 x 4 = 600 PDE residual rows
-    n_bc: int = 60         #  60 x 4 = 240 boundary residual rows (840 total)
+    n_int: int = 210       # 210 x 4 = 840 PDE residual rows
+    n_bc: int = 90         #  90 x 4 = 360 boundary residual rows (1,200 total)
     sigma_pde: float = 0.05
     sigma_bc: float = 0.01
     sigma_0: float = 1.0   # standard unit NNGP fan-in prior: sigma_l = 1 / sqrt(fan_in)
@@ -267,6 +268,7 @@ class DualLaplace:
     s_vals: torch.Tensor      # (r,) singular values of prior-whitened J
     V_tilde: torch.Tensor     # (r, P) orthonormal right singular vectors of whitened J
     rank_1e8: int
+    rank_whitened_1e8: int
     participation_ratio: float
     decay_per_index: float
 
@@ -279,14 +281,12 @@ class DualLaplace:
         z = torch.randn(n_samples, P, dtype=self.s0.dtype, generator=gen)
         proj = z @ self.V_tilde.T  # (S, r)
         inv_sqrt = 1.0 / torch.sqrt(self.s_vals ** 2 + 1.0)
+        r = min(self.rank_whitened_1e8, self.V_tilde.shape[0])
         if mode == "full":
             z_post = z + (proj * (inv_sqrt - 1.0)) @ self.V_tilde
         elif mode == "row":
-            # Row-space subspace Laplace: project onto top rank_1e8 whitened directions
-            r = self.rank_1e8
             z_post = (proj[:, :r] * inv_sqrt[:r]) @ self.V_tilde[:r]
         elif mode == "null":
-            r = self.rank_1e8
             z_full = z + (proj * (inv_sqrt - 1.0)) @ self.V_tilde
             z_row = (proj[:, :r] * inv_sqrt[:r]) @ self.V_tilde[:r]
             z_post = z_full - z_row
@@ -314,6 +314,9 @@ def build_dual_laplace(j_res: torch.Tensor, s0: torch.Tensor) -> DualLaplace:
     s_vals = torch.sqrt(evals[keep])
     U_k = U[:, keep]
     V_tilde = (U_k.T @ jw) / s_vals.unsqueeze(1)   # (r, P), orthonormal rows
+    del jw, G, U, U_k
+    gc.collect()
+    rank_whitened_1e8 = int(((s_vals / s_vals[0]) > 1e-8).sum())
 
     # Spectrum stats of unwhitened J_res via J_res @ J_res^T
     G_raw = j_res @ j_res.T
@@ -331,9 +334,44 @@ def build_dual_laplace(j_res: torch.Tensor, s0: torch.Tensor) -> DualLaplace:
         s_vals=s_vals,
         V_tilde=V_tilde,
         rank_1e8=rank_1e8,
+        rank_whitened_1e8=rank_whitened_1e8,
         participation_ratio=pr,
         decay_per_index=decay,
     )
+
+
+def randomized_nystrom_lla(
+    j_res: torch.Tensor,
+    j_out: torch.Tensor,
+    s0: torch.Tensor,
+    sketch_k: int = 250,
+    seed: int = 0,
+) -> tuple[torch.Tensor, float]:
+    """Rank-k Randomized SVD / Nystrom Dual-SVD LLA (O(k*P) memory vs O(M*P)).
+
+    Uses k randomized probes Omega in R^{M x k}: Y = J_tilde^T Omega (P x k),
+    QR(Y) -> Q, B = J_tilde Q (M x k), thin SVD of B -> top-k whitened singular
+    vectors without forming the M x M Gram matrix.
+    """
+    t0 = time.time()
+    M, P = j_res.shape
+    k = min(sketch_k, M)
+    gen = torch.Generator().manual_seed(seed)
+    Omega = torch.randn(M, k, dtype=s0.dtype, generator=gen)
+    jw = j_res * s0.unsqueeze(0)
+    Y = jw.T @ Omega                               # (P, k)
+    Q, _ = torch.linalg.qr(Y, mode="reduced")      # (P, k)
+    B = jw @ Q                                     # (M, k)
+    del jw, Y, Omega
+    gc.collect()
+    _, s_hat, Vh_B = torch.linalg.svd(B, full_matrices=False)
+    V_hat = Vh_B @ Q.T                             # (k, P) orthonormal rows
+
+    jow = j_out * s0.unsqueeze(0)
+    proj = jow @ V_hat.T
+    shrink = 1.0 - 1.0 / (s_hat ** 2 + 1.0)
+    c_hat = jow @ jow.T - (proj * shrink.unsqueeze(0)) @ proj.T
+    return c_hat, time.time() - t0
 
 
 def verify_dual_against_dense() -> float:
@@ -749,26 +787,41 @@ def run_width(
         ll_stats["lla_cov_err_vs_exact_lla"] = ll_lla_err
         ll_stats["lla_sd_ratio_vs_exact_lla"] = ll_lla_ratio
 
+        # 5. Matrix-Free Randomized Nystrom Dual-SVD sketches (k=250, k=400)
+        nystrom_stats = {}
+        for sk in (250, 400):
+            c_nys, nys_s = randomized_nystrom_lla(j_res, j_out, s0, sketch_k=sk, seed=prob.seed + sk)
+            n_err, n_rat = lla_cov_err(c_nys)
+            nystrom_stats[f"nystrom_k{sk}"] = {
+                "sketch_k": sk,
+                "time_s": round(nys_s, 2),
+                "lla_cov_err_vs_exact_lla": n_err,
+                "lla_sd_ratio_vs_exact_lla": n_rat,
+            }
+
         row["scalable_methods"] = {
             "exact_ggn": exact_stats,
             "rs_subspace": rs_stats,
             "kfac_ggn": kfac_stats,
             "diag_ggn": diag_stats,
             "last_layer": ll_stats,
+            **nystrom_stats,
         }
 
     del j_res, j_out, dual
+    gc.collect()
     return row
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--widths", type=int, nargs="+", default=[32, 128, 256, 410])
+    ap.add_argument("--seeds", type=int, nargs="+", default=[3])
     ap.add_argument("--steps", type=int, default=900)
-    ap.add_argument("--lbfgs-iters", type=int, default=250)
+    ap.add_argument("--lbfgs-iters", type=int, default=400)
     ap.add_argument("--n-samples", type=int, default=80)
     ap.add_argument("--threads", type=int, default=12)
-    ap.add_argument("--out", default="q14_3d_navier_stokes_500k.json")
+    ap.add_argument("--out", default="q14_3d_navier_stokes_500k_v2.json")
     a = ap.parse_args()
 
     torch.set_num_threads(a.threads)
@@ -778,43 +831,78 @@ def main():
     print(f"Q14 - 3D Incompressible Navier-Stokes up to >500k params (dual-SVD self-test: {dual_err:.2e})")
     print("=" * 88, flush=True)
 
-    prob = NavierStokes3D()
     rows = []
     max_w = max(a.widths)
+    path = OUT / a.out
     for w in a.widths:
-        r = run_width(
-            prob, width=w, steps=a.steps, lbfgs_iters=a.lbfgs_iters,
-            n_samples=a.n_samples, full_methods=(w == max_w),
-        )
-        rows.append(r)
-        print(
-            f"  W={w:3d} P={r['n_params']:7d}  rmse/sig={r['rmse_over_signal']:.4f}  "
-            f"rank={r['rank_1e8']:3d} ({100*r['null_fraction_of_params']:.2f}% null)  "
-            f"kap={r['kappa']:6.2f} (slope={r['kappa_slope']:.3f})  "
-            f"null_sh={r['null_share']:.3f}  cov1={r['cov_err_1st']:.3f}->cov2={r['cov_err_2nd']:.3f}  "
-            f"nl/lla={r['nl_over_lla_sd']:5.1f}x  PPC={r['ppc_mean']:7.1f}  "
-            f"({r['train_s']}s+{r['jac_s']}s)",
-            flush=True,
-        )
-        if "scalable_methods" in r:
-            print(f"\n  --- Scalable Laplace comparison at P = {r['n_params']:,} ---", flush=True)
-            for m, s in r["scalable_methods"].items():
-                extra = ""
-                if "lla_cov_err_vs_exact_lla" in s:
-                    extra = (
-                        f"  lla_sd/exact={s['lla_sd_ratio_vs_exact_lla']:.3f}"
-                        f"  lla_covErr={s['lla_cov_err_vs_exact_lla']:.3f}"
+        for sd in a.seeds:
+            prob = NavierStokes3D(seed=sd)
+            r = run_width(
+                prob, width=w, steps=a.steps, lbfgs_iters=a.lbfgs_iters,
+                n_samples=a.n_samples, full_methods=(w == max_w),
+            )
+            r["seed"] = sd
+            rows.append(r)
+            path.write_text(json.dumps({
+                "config": vars(a),
+                "dual_svd_selftest_rel_err": dual_err,
+                "runtime_s": round(time.time() - t0, 1),
+                "rows": rows,
+            }, indent=2))
+            print(
+                f"  W={w:3d} s={sd} P={r['n_params']:7d} M={r['n_res_rows']} "
+                f"rmse/sig={r['rmse_over_signal']:.4f} map_ppc={r['map_ppc']:.2f} "
+                f"rank={r['rank_1e8']:4d} ({100*r['null_fraction_of_params']:.2f}% null) "
+                f"kap={r['kappa']:6.2f} (slope={r['kappa_slope']:.3f}) "
+                f"null_sh={r['null_share']:.3f} nl/lla={r['nl_over_lla_sd']:5.1f}x "
+                f"PPC={r['ppc_mean']:7.1f} ({r['train_s']}s+{r['jac_s']}s)",
+                flush=True,
+            )
+            if "scalable_methods" in r:
+                print(f"\n  --- Scalable Laplace comparison at P = {r['n_params']:,} (seed={sd}) ---", flush=True)
+                for m, s in r["scalable_methods"].items():
+                    if m.startswith("nystrom"):
+                        print(
+                            f"    {m:12s}  k={s['sketch_k']:3d}  t={s['time_s']:5.2f}s  "
+                            f"lla_sd/exact={s['lla_sd_ratio_vs_exact_lla']:.4f}  "
+                            f"lla_covErr={s['lla_cov_err_vs_exact_lla']:.4f}",
+                            flush=True,
+                        )
+                        continue
+                    extra = ""
+                    if "lla_cov_err_vs_exact_lla" in s:
+                        extra = (
+                            f"  lla_sd/exact={s['lla_sd_ratio_vs_exact_lla']:.3f}"
+                            f"  lla_covErr={s['lla_cov_err_vs_exact_lla']:.3f}"
+                        )
+                    print(
+                        f"    {m:12s}  tau={s['tau']:6.2f}  nl/lin={s['nl_over_lin_sd']:6.2f}x  "
+                        f"PPC={s['ppc_mean']:8.2f} (>10: {s['ppc_frac_gt10']:.2f}){extra}",
+                        flush=True,
                     )
-                print(
-                    f"    {m:12s}  tau={s['tau']:6.2f}  nl/lin={s['nl_over_lin_sd']:6.2f}x  "
-                    f"PPC={s['ppc_mean']:8.2f} (>10: {s['ppc_frac_gt10']:.2f}){extra}",
-                    flush=True,
-                )
+
+    summary_by_width = {}
+    for w in a.widths:
+        sub = [r for r in rows if r["width"] == w]
+        summary_by_width[str(w)] = {
+            "n_params": sub[0]["n_params"],
+            "n_res_rows": sub[0]["n_res_rows"],
+            "n_seeds": len(sub),
+            "rmse_over_signal_mean": float(np.mean([r["rmse_over_signal"] for r in sub])),
+            "map_ppc_mean": float(np.mean([r["map_ppc"] for r in sub])),
+            "kappa_mean": float(np.mean([r["kappa"] for r in sub])),
+            "kappa_sd": float(np.std([r["kappa"] for r in sub])),
+            "kappa_slope_mean": float(np.mean([r["kappa_slope"] for r in sub])),
+            "null_share_mean": float(np.mean([r["null_share"] for r in sub])),
+            "nl_over_lla_sd_mean": float(np.mean([r["nl_over_lla_sd"] for r in sub])),
+            "ppc_mean": float(np.mean([r["ppc_mean"] for r in sub])),
+        }
 
     out = {
         "config": vars(a),
         "dual_svd_selftest_rel_err": dual_err,
         "runtime_s": round(time.time() - t0, 1),
+        "summary_by_width": summary_by_width,
         "rows": rows,
     }
     path = OUT / a.out
