@@ -41,6 +41,8 @@ python experiments/q9_fourier.py --workers 6
 python experiments/q7_fixed.py --workers 10
 python experiments/q13_hmc_reference.py --datasets 4 --chains 3 --warm 250 --samp 450 --thin 3 --n-lap 400 --n-mc 60 --workers 16
 python experiments/q14_3d_navier_stokes_500k.py
+python experiments/q14_3d_navier_stokes_500k.py --widths 32 128 256 410 --seeds 1 --lbfgs-iters 400 --out q14_3d_navier_stokes_500k_v2.json
+python experiments/q15_homotopy_mc_and_baselines.py --workers 10
 python experiments/make_figures.py
 python experiments/verify_worklog.py
 ```

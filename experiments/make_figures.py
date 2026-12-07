@@ -700,6 +700,79 @@ def fig_3d_navier_stokes_500k(q14):
     plt.close(fig)
 
 
+def fig_homotopy_inverse_baselines(q15):
+    if q15 is None:
+        return
+    settings = [s for s in ("poisson", "illposed", "underdet", "burgers", "inverse_burgers")
+                if s in q15["summary"]]
+    s_labs = ["Poisson", "Ill-Posed", "Underdet.", "Burgers", "Inverse\nBurgers"]
+    methods = ["lla", "homotopy_mc", "single_mc", "deep_ensemble", "mfvi", "laplace"]
+    labels = {
+        "lla": "LLA",
+        "homotopy_mc": "Homotopy-MC (ours)",
+        "single_mc": "Single-MC",
+        "deep_ensemble": "Deep Ensemble (5)",
+        "mfvi": "MFVI",
+        "laplace": "Euclidean Laplace",
+    }
+    colors = {
+        "lla": "#1f77b4",
+        "homotopy_mc": "#2ca02c",
+        "single_mc": "#17becf",
+        "deep_ensemble": "#ff7f0e",
+        "mfvi": "#9467bd",
+        "laplace": "#d62728",
+    }
+
+    fig, ax = plt.subplots(1, 3, figsize=(15.2, 4.4))
+    x = np.arange(len(settings))
+    w = 0.13
+
+    for i, m in enumerate(methods):
+        off = (i - (len(methods) - 1) / 2) * w
+        vals = [q15["summary"][s][m]["cov_err_vs_hmc"] for s in settings]
+        ax[0].bar(x + off, vals, width=w, color=colors[m], label=labels[m])
+    ax[0].set_yscale("log")
+    ax[0].set_xticks(x)
+    ax[0].set_xticklabels(s_labs, fontsize=8.5)
+    ax[0].set_ylabel(r"$\|C - C_{\rm HMC}\|_F / \|C_{\rm HMC}\|_F$")
+    ax[0].set_title("A. Covariance error vs HMC (lower is better)")
+    ax[0].legend(frameon=False, fontsize=7, ncol=2)
+    ax[0].grid(True, axis="y", which="both", alpha=0.25)
+
+    for i, m in enumerate(methods):
+        off = (i - (len(methods) - 1) / 2) * w
+        vals = [q15["summary"][s][m]["sd_ratio_vs_hmc"] for s in settings]
+        ax[1].bar(x + off, vals, width=w, color=colors[m], label=labels[m])
+    ax[1].axhline(1.0, color="k", ls="--", lw=1.0)
+    ax[1].set_yscale("log")
+    ax[1].set_xticks(x)
+    ax[1].set_xticklabels(s_labs, fontsize=8.5)
+    ax[1].set_ylabel("predictive std / HMC std")
+    ax[1].set_title("B. Predictive scale vs HMC (1.0 = exact)")
+    ax[1].grid(True, axis="y", which="both", alpha=0.25)
+
+    ppc_m = ["hmc", "homotopy_mc", "single_mc", "deep_ensemble", "mfvi", "laplace"]
+    ppc_c = {"hmc": "#222222", **colors}
+    ppc_l = {"hmc": "HMC (truth)", **labels}
+    for i, m in enumerate(ppc_m):
+        off = (i - (len(ppc_m) - 1) / 2) * w
+        vals = [q15["summary"][s][m]["ppc_mean"] for s in settings]
+        ax[2].bar(x + off, vals, width=w, color=ppc_c[m], label=ppc_l[m])
+    ax[2].axhline(1.0, color="k", ls="--", lw=1.0)
+    ax[2].set_yscale("log")
+    ax[2].set_xticks(x)
+    ax[2].set_xticklabels(s_labs, fontsize=8.5)
+    ax[2].set_ylabel(r"PDE residual PPC ($\chi^2/\mathrm{dof}$)")
+    ax[2].set_title("C. Physics consistency (oracle-free PPC)")
+    ax[2].legend(frameon=False, fontsize=7, ncol=2)
+    ax[2].grid(True, axis="y", which="both", alpha=0.25)
+
+    fig.tight_layout()
+    fig.savefig(RES / "fig11_homotopy_inverse_baselines.png", dpi=180, bbox_inches="tight")
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     fig_validity_radius(DATA)
     fig_contraction(DATA)
@@ -713,4 +786,5 @@ if __name__ == "__main__":
     fig_hmc_and_nonlinear(_load("q13_hmc_reference.json"),
                           _load("q12_nonlinear_pde.json"))
     fig_3d_navier_stokes_500k(_load("q14_3d_navier_stokes_500k.json"))
+    fig_homotopy_inverse_baselines(_load("q15_homotopy_baselines.json"))
     print("wrote", sorted(p.name for p in RES.glob("fig*.png")))

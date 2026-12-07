@@ -132,7 +132,16 @@ exists and is architecture-stable, it is a publishable one-number criterion.
 Machine precision. The two Bayesian constructions are the same object; the raw
 NTK is a *different* object because it carries prior variance 1.
 
-### 3.2 Part B — the tangent process fails, and it fails by being overconfident
+### 3.2 Part B — Euclidean weight-space Laplace diverges from LLA (later resolved by HMC in E018)
+
+> **Post-HMC correction (`E018`, 2026-12-01):** The early reading below compared
+> LLA (`J Σ Jᵀ`) against nonlinear Euclidean weight draws `f(θ* + δ)` and called
+> LLA "drastically overconfident." Multi-chain HMC (`Q13`) later proved that on
+> determined/data-pinned PDEs, **LLA matches true HMC within 1–9%**, while
+> Euclidean weight-space Laplace explodes **47–91×** by stepping tangentially
+> off the curved symmetry manifold `M_phys`. LLA genuinely fails against HMC
+> only on **under-determined** PDEs (`0.68×` std, `2.14σ` shift). See
+> `ROADMAP.md`, `THEORY.md`, and `WORKLOG.md §5 E018–E020`.
 
 ```
 widths  sigma_prior   tau        cov_rel_err   lin_sd/sig   nl_sd/sig
@@ -828,21 +837,19 @@ three things" paper and it is not a "better calibrated posteriors" paper.
 
 The claim that the experiments actually support:
 
-> **A first-order (tangent/NTK) Gaussian approximation to a Bayesian PINN's
-> posterior can have severe weakly constrained or null directions that
-> conventional Gaussian function-space priors do not capture. The data
-> constrain a low-dimensional row space; the remaining directions change the
-> function only at second order, so the tangent model assigns them zero
-> variance and the predictive is 18–500x overconfident. The validity
-> coefficient obeys `tau(alpha) = kappa*sqrt(alpha)` with
-> `kappa ∝ sigma_prior^1.9`, and `alpha* = kappa^-2` only approximately, with a
-> factor-2–3 per-run error band. Second-order propagation fixes the covariance
-> but not the posterior. No first-order Gaussian function-space prior can
-> repair the prior, because every such operator has zero energy in
-> `null(J_res)`. A valid, data-independent weight-space prior (INSP) can act
-> on the null space, but the repair is partial and carries a fit cost. The
-> mechanism persists across seeds, optimisers, width/prior parameterisation,
-> Fourier features and 2D, although its quantitative expression varies.**
+> **Revised post-HMC framing (see `ROADMAP.md` & `THEORY.md`):**
+> In a Bayesian PINN, `M_phys = {θ : R(θ) ≈ 0}` is a curved, high-codimension
+> manifold tangent to `null(J_res)`. True HMC curves along `M_phys` (`PPC ≈ 0.1`),
+> so **LLA matches HMC within 1–9%** on determined/data-pinned PDEs (Poisson,
+> partial-BC Poisson, nonlinear Burgers) while Euclidean weight-space Laplace
+> explodes **47–91×** (`128–2,269×` for indefinite exact Hessian), obeying
+> `tau(alpha) = kappa*sqrt(alpha)` with `kappa ∝ sigma_prior^1.86` (Theorem 2).
+> First-order Gaussian function-space priors vanish on `null(J_res)` (`10^-22`–`10^-16`,
+> Theorem 1). On genuinely **under-determined** PDEs, LLA fails against HMC
+> (`0.68×` std, `2.14σ` shift), where manifold retraction (`MC` / Homotopy-MC)
+> recovers the curved solution manifold. At `P = 508,814` on 3D Navier–Stokes,
+> Diagonal GGN (`38.2×`) and KFAC (`1.97×`) fail even under linearization,
+> whereas Exact / Nyström Dual-SVD LLA scales cleanly on CPU.
 
 Supporting evidence, all measured:
 

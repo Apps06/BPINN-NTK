@@ -45,14 +45,20 @@ Entry skeleton:
 
 ## 1. Snapshot
 
-**As of 2026-11-10.** Phase: Q9 and Q6 complete. The scaling law has been
-validated under controls; the remaining work is the paper rewrite.
+**As of 2026-12-07.** Phase: NeurIPS-grade upgrades complete — `Q12` (nonlinear
+Burgers), `Q13` (multi-chain HMC across 4 PDE regimes), `Q14` (508k-param 3D
+incompressible Navier–Stokes + Nyström Dual-SVD), `Q15` (Homotopy-MC, Inverse
+Burgers viscosity discovery, Deep Ensembles & MFVI baselines), and formal
+proofs (`THEORY.md`: Theorems 1–2).
 
-One-line status: the original proposal is dead; what replaced it is a sharper
-and more defensible claim, the most obvious "it's just your one
-configuration" objections have been tested, Q6 shows the validity law is
-`κ ∝ σ^1.9` rather than exactly `σ²`, and Q9 shows the null-space obstruction
-is reachable by a valid prior — partially and at a fit cost.
+One-line status: the curved-manifold theory of Bayesian PINNs is complete,
+HMC-validated, formally proved, and scaled to 508,814-parameter 3D Navier–Stokes.
+**Crucial post-HMC correction (`E018`):** do *not* call LLA "18–500×
+overconfident" on determined PDEs—against converged multi-chain HMC, LLA is
+within 1–9% on determined/data-pinned PDEs while Euclidean weight-space Laplace
+explodes 47–91× (`128–2,269×` for indefinite exact Hessian); LLA genuinely
+fails against HMC on genuinely **under-determined** PDEs (`0.68×` std, `2.14σ`
+mean shift).
 
 **Headline result.** The tangent-Gaussian representation of a Bayesian PINN
 obeys `τ(α) = κ·√α` with measured exponent 0.490–0.515 across every
@@ -1412,6 +1418,28 @@ layers, while Last-Layer Laplace discards >54% of full-network epistemic spread.
 Because PINN collocation counts satisfy `M ≪ P` at large `P`, exact dual-space
 full-network LLA is both exact (`6.5e-12`) and fast (`43s` on CPU at `508.8k`
 parameters).
+
+### E020 — 2026-12-07 — NeurIPS Upgrades: Homotopy-MC, Inverse Burgers, Deep Ensembles/MFVI (Q15), Q14 v2 (M=1200 + Nyström), and Formal Theorems (`THEORY.md`)
+
+**Goal.** Close all five remaining NeurIPS main-track gaps: (1) stabilize
+Manifold-Corrected Retraction via predictor–corrector homotopy continuation
+(`homotopy_mc`); (2) add a true PDE coefficient-inversion benchmark
+(`inverse_burgers`, inferring unknown viscosity `ν = exp(η)`); (3) benchmark
+non-Laplace B-PINN baselines (5-PINN Deep Ensembles & MFVI); (4) refine Q14 to
+`M=1,200` rows, `400` L-BFGS iters, and Randomized Nyström Dual-SVD (`k=250,400`);
+and (5) write formal proofs of Theorems 1 & 2 (`THEORY.md`).
+
+**Ran.**
+- `python experiments/q15_homotopy_mc_and_baselines.py --workers 10` (`q15_homotopy_baselines.json`)
+- `python experiments/q14_3d_navier_stokes_500k.py --widths 32 128 256 410 --seeds 1 --lbfgs-iters 400 --out q14_3d_navier_stokes_500k_v2.json` (`q14_3d_navier_stokes_500k_v2.json`)
+
+**Result.** [measured]
+- *Q15 (5 PDE regimes × 2 datasets × 3 HMC chains; 0 divergences, `max R-hat ≤ 1.025`, `min ESS = 202–450`):*
+  - `poisson`: **Homotopy-MC** `sd/HMC = 1.021`, `covErr = 0.128` (eliminates Q13 outliers), `PPC = 0.18`; **Deep Ensemble (5)** `0.042×` HMC (`covErr = 0.998`); **MFVI** `5.35×` (`covErr = 34.3`).
+  - `underdet`: **Homotopy-MC** beats LLA (`covErr = 0.384` vs `0.595`, `PPC = 0.165`).
+  - `burgers`: **Homotopy-MC** fixes Single-MC completely — `covErr = 0.387` vs Single-MC `71.2` (**>180× reduction**), `sd/HMC = 1.151` (vs `8.42×`), `PPC = 0.22` (matching HMC `0.21`).
+  - `inverse_burgers` (true `ν = 0.05`, off-center prior `0.08`, 15 noisy sensors): HMC `ν = 0.0521 ± 0.0011`; **Homotopy-MC** `ν = 0.0521 ± 0.0010`, field `covErr = 0.255`, `PPC = 0.30` (~18× faster than HMC); **Deep Ensemble** `ν = 0.0521 ± 0.00005` (**>10× overconfident** on inferred viscosity, field `0.19×`); **MFVI** biased `ν = 0.0536 ± 0.0008`, field `5.47×` (`covErr = 29.1`).
+- *Q14 v2 (`M = 1,200`, `400` L-BFGS iters, `seed = 1`):* At `P = 508,814`, `rmse/sig` drops `0.0334 → 0.0165`, `map_ppc = 2.48`, `slope = 0.500`, `κ = 1,019.5`, `null_share = 0.968`, `nl/LLA = 607.1×`, `PPC = 117,700`. Randomized Nyström Dual-SVD (`k = 250 / 400`) leaves `5.90× / 1.82×` LLA error because 3D vector fields have slower spectral decay (`~0.88/index`), showing why **Exact Full-Rank Dual-SVD** (`72s` on CPU at `M=1,200, P=508,814`) beats KFAC (`2.13×`), Diagonal (`38.6×`), Last-Layer (`0.49×`), and low-rank sketches alike.
 
 ---
 

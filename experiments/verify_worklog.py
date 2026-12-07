@@ -629,6 +629,39 @@ chk("E019 Q14 508k KFAC LLA sd/exact", sm508["kfac_ggn"]["lla_sd_ratio_vs_exact_
 chk("E019 Q14 508k Diag LLA sd/exact", sm508["diag_ggn"]["lla_sd_ratio_vs_exact_lla"], 38.21, 0.01)
 chk("E019 Q14 508k Last-Layer LLA sd/exact", sm508["last_layer"]["lla_sd_ratio_vs_exact_lla"], 0.452, 0.01)
 
+# ---------------------------------------------------------------------------
+# E020 — Q15 Homotopy-MC, Inverse Burgers, Deep Ensemble/MFVI & Q14 v2 (M=1200)
+# ---------------------------------------------------------------------------
+
+q15 = json.load(open("experiments/results/q15_homotopy_baselines.json"))["summary"]
+for s in ("poisson", "illposed", "underdet", "burgers", "inverse_burgers"):
+    assert q15[s]["hmc_diag"]["total_divergences"] == 0, s
+    assert q15[s]["hmc_diag"]["max_rhat_f"] < 1.03, s
+checks.append((True, "E020 Q15 HMC 0 divergences & R-hat<1.03 all 5 regimes",
+               max(q15[s]["hmc_diag"]["max_rhat_f"] for s in q15), 1.03))
+chk("E020 Q15 Poisson Homotopy-MC covErr", q15["poisson"]["homotopy_mc"]["cov_err_vs_hmc"], 0.128, 0.05)
+chk("E020 Q15 Poisson DeepEnsemble sd/hmc (under-covers)", q15["poisson"]["deep_ensemble"]["sd_ratio_vs_hmc"], 0.042, 0.05)
+chk("E020 Q15 Underdet Homotopy-MC beats LLA covErr", q15["underdet"]["homotopy_mc"]["cov_err_vs_hmc"], 0.384, 0.05)
+assert q15["underdet"]["homotopy_mc"]["cov_err_vs_hmc"] < q15["underdet"]["lla"]["cov_err_vs_hmc"]
+checks.append((True, "E020 Q15 Underdet Homotopy-MC < LLA covErr",
+               q15["underdet"]["homotopy_mc"]["cov_err_vs_hmc"], q15["underdet"]["lla"]["cov_err_vs_hmc"]))
+chk("E020 Q15 Burgers Homotopy-MC PPC matches HMC", q15["burgers"]["homotopy_mc"]["ppc_mean"], 0.22, 0.05)
+chk("E020 Q15 Burgers Homotopy-MC sd/hmc", q15["burgers"]["homotopy_mc"]["sd_ratio_vs_hmc"], 1.151, 0.02)
+assert q15["burgers"]["homotopy_mc"]["cov_err_vs_hmc"] < 0.02 * q15["burgers"]["single_mc"]["cov_err_vs_hmc"]
+checks.append((True, "E020 Q15 Burgers Homotopy-MC >50x lower covErr than Single-MC",
+               q15["burgers"]["homotopy_mc"]["cov_err_vs_hmc"], q15["burgers"]["single_mc"]["cov_err_vs_hmc"]))
+chk("E020 Q15 InverseBurgers HMC nu_mean", q15["inverse_burgers"]["hmc"]["nu_mean"], 0.05205, 0.01)
+chk("E020 Q15 InverseBurgers Homotopy-MC nu_mean", q15["inverse_burgers"]["homotopy_mc"]["nu_mean"], 0.05205, 0.01)
+chk("E020 Q15 InverseBurgers Homotopy-MC covErr", q15["inverse_burgers"]["homotopy_mc"]["cov_err_vs_hmc"], 0.255, 0.05)
+chk("E020 Q15 InverseBurgers DeepEnsemble nu_sd (10x+ overconfident)", q15["inverse_burgers"]["deep_ensemble"]["nu_sd"], 0.00005, 0.5)
+
+q14v2 = json.load(open("experiments/results/q14_3d_navier_stokes_500k_v2.json"))
+r508v2 = [r for r in q14v2["rows"] if r["width"] == 410][0]
+chk("E020 Q14v2 M=1200 508k rmse/signal", r508v2["rmse_over_signal"], 0.0165, 0.02)
+chk("E020 Q14v2 M=1200 508k slope", r508v2["kappa_slope"], 0.500, 0.01)
+chk("E020 Q14v2 M=1200 508k Nystrom k=400 lla_sd/exact",
+    r508v2["scalable_methods"]["nystrom_k400"]["lla_sd_ratio_vs_exact_lla"], 1.824, 0.02)
+
 bad = [c for c in checks if not c[0]]
 for ok, label, got, want in checks:
     print(("PASS " if ok else "FAIL ") + f"{label}: got {got:.6g}, want {want:.6g}")

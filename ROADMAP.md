@@ -1,14 +1,17 @@
 # ROADMAP — the argument, and what is still unearned
 
-Status: 2026-12-01. Linear 1D/2D Poisson, nonlinear 1D viscous Burgers, **3D
-incompressible Navier–Stokes up to 508,814 parameters**, ill-posed and
-under-determined PDEs, two architectures (tanh and Fourier-feature MLPs), 5
-seeds, 2 optimisers, fixed and NTK prior scaling, a controlled 145-run
-prior-scale design, a 16-run multi-chain HMC ground-truth benchmark (0
-divergences, R-hat ≤ 1.026), and a 508k-parameter scalable-Laplace comparison
-(Exact Dual-SVD, Row-Space Subspace, KFAC, Diagonal GGN, Last-Layer). Every
-number below is from `experiments/results/*.json` and is checked by
-`experiments/verify_worklog.py` (284 checks).
+Status: 2026-12-07. Linear 1D/2D Poisson, nonlinear 1D viscous Burgers,
+**Inverse Burgers (unknown viscosity discovery)**, **3D incompressible
+Navier–Stokes up to 508,814 parameters (`M = 840` & `M = 1,200`)**, ill-posed
+and under-determined PDEs, formal proofs (`THEORY.md`: Lemma 1, Theorems 1–2),
+two architectures (tanh and Fourier-feature MLPs), 5 seeds, 2 optimisers, fixed
+and NTK prior scaling, a controlled 145-run prior-scale design, multi-chain HMC
+ground-truth benchmarks (0 divergences, R-hat ≤ 1.026) against **Homotopy-MC**,
+**Deep Ensembles (5)**, **MFVI**, and Laplace variants, plus a 508k-parameter
+scalable-Laplace comparison (Exact Dual-SVD, Randomized Nyström Dual-SVD,
+Row-Space Subspace, KFAC, Diagonal GGN, Last-Layer). Every number below is from
+`experiments/results/*.json` and is checked by `experiments/verify_worklog.py`
+(299 checks).
 
 ---
 
