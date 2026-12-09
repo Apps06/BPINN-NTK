@@ -1,0 +1,1115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Gravitational Waves — Curved-Manifold BPINN Uncertainty</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #060606;
+        --panel: #0d0d0d;
+        --ink: #efefec;
+        --mute: #8d8d8a;
+        --dim: #555552;
+        --line: #222220;
+        --hi: #fff;
+        --pad: clamp(16px, 5vw, 72px);
+        --r: 22px;
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 400 clamp(15px, 1.05vw, 17px)/1.55 "Inter Tight", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: clip;
+      }
+      a { color: inherit; text-decoration: none; }
+      button, input, select { font: inherit; color: inherit; }
+      code, pre { font-family: "JetBrains Mono", ui-monospace, monospace; }
+      :focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 4px; }
+      .wrap { max-width: 1240px; margin: 0 auto; padding: 0 max(5vw, 16px); }
+      .band { padding: clamp(56px, 9vw, 128px) 0; border-top: 1px solid var(--line); }
+      .band h2 {
+        font-weight: 500;
+        font-size: clamp(32px, 4.4vw, 60px);
+        letter-spacing: -0.035em;
+        line-height: 1.02;
+        margin: 0 0 18px;
+        max-width: 18ch;
+      }
+      .band .lede { color: var(--mute); max-width: 60ch; margin: 0 0 clamp(28px, 4vw, 52px); }
+      .btn {
+        display: inline-flex; align-items: center; gap: 8px;
+        padding: 10px 18px; border-radius: 999px;
+        border: 1px solid var(--line); background: transparent;
+        cursor: pointer; min-height: 44px;
+        transition: background 0.2s, border-color 0.2s, color 0.2s;
+      }
+      .btn:hover, .btn[aria-pressed="true"] { background: var(--hi); color: #000; border-color: var(--hi); }
+      .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+      .btn:disabled:hover { background: transparent; color: inherit; border-color: var(--line); }
+      .btn.solid { background: var(--hi); color: #000; border-color: var(--hi); font-weight: 500; }
+      .btn.solid:hover { background: #dcdcd8; }
+      .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    </style>
+
+    <style>
+      .hero { position: relative; height: 100svh; min-height: 580px; padding: clamp(10px, 1.6vw, 22px); display: flex; }
+      .frame {
+        position: relative; flex: 1; border-radius: var(--r); overflow: hidden;
+        background: #000; border: 1px solid #1b1b1a;
+        display: flex; flex-direction: column; justify-content: space-between;
+        padding: clamp(20px, 3vw, 44px);
+      }
+      .frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+      .frame > :not(canvas) { position: relative; z-index: 2; }
+      .top { display: flex; justify-content: flex-end; }
+      .pill {
+        display: inline-flex; align-items: center; gap: 10px;
+        padding: 11px 18px; border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        font-size: 14px; min-height: 44px; transition: background 0.2s;
+      }
+      .pill:hover { background: #fff; color: #000; }
+      .mid { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; margin: auto 0 0; padding-bottom: clamp(18px, 3vw, 42px); }
+      .svc { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: clamp(15px, 1.3vw, 19px); letter-spacing: -0.01em; color: rgba(255, 255, 255, 0.86); }
+      .svc a { display: inline-block; padding: 2px 0; transition: opacity 0.2s, transform 0.2s; }
+      .svc a:hover { opacity: 0.65; transform: translateX(4px); }
+      .tag { text-align: right; max-width: 24ch; font-size: clamp(22px, 2.7vw, 42px); font-weight: 400; letter-spacing: -0.03em; line-height: 1.06; margin: 0; }
+      .wordmark {
+        font-weight: 500; font-size: clamp(46px, 10.6vw, 178px);
+        letter-spacing: -0.06em; line-height: 0.82; margin: 0 -0.02em;
+        white-space: nowrap; mix-blend-mode: difference; user-select: none;
+      }
+      .wordmark sup { font-size: 0.34em; font-weight: 400; vertical-align: 0.95em; letter-spacing: 0; }
+      .team {
+        margin: 14px 0 0; padding: 0; list-style: none;
+        display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: baseline;
+        font-size: 13px; color: rgba(255, 255, 255, 0.56); letter-spacing: 0.01em;
+      }
+      .team li:first-child { color: rgba(255, 255, 255, 0.34); }
+      .hint {
+        position: absolute; left: clamp(20px, 3vw, 44px); top: clamp(20px, 3vw, 44px);
+        font-size: 12px; color: rgba(255, 255, 255, 0.45); letter-spacing: 0.02em;
+        display: flex; align-items: center; gap: 8px;
+      }
+      .hint::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; opacity: 0.7; animation: p 2.6s infinite; }
+      @keyframes p { 50% { opacity: 0.15; } }
+      @media (max-width: 720px) {
+        .mid { flex-direction: column; align-items: flex-start; }
+        .tag { text-align: left; }
+        .wordmark { white-space: normal; font-size: clamp(44px, 13.5vw, 84px); line-height: 0.88; }
+        .hint { display: none; }
+      }
+    </style>
+
+    <style>
+      .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(20px, 3vw, 40px); padding: clamp(44px, 6vw, 80px) 0; }
+      .stats div { border-top: 1px solid var(--line); padding-top: 18px; }
+      .stats b { display: block; font-weight: 400; font-size: clamp(34px, 4.8vw, 68px); letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+      .stats span { display: block; color: var(--mute); font-size: 14px; margin-top: 10px; max-width: 24ch; }
+      @media (max-width: 820px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    </style>
+  </head>
+  <body id="top">
+    <header class="hero">
+      <div class="frame">
+        <canvas id="sky" aria-hidden="true"></canvas>
+        <div class="hint">Move pointer to steer the binary merger</div>
+        <div class="top">
+          <a class="pill" href="#evaluate">Evaluate LIGO strain ↓</a>
+        </div>
+        <div class="mid">
+          <ul class="svc">
+            <li><a href="#evaluate">Evaluate strain</a></li>
+            <li><a href="#play">Steer a merger</a></li>
+            <li><a href="#pipeline">Physics pipeline</a></li>
+            <li><a href="#results">HMC benchmarks</a></li>
+            <li><a href="#reality">Curved-manifold trap</a></li>
+            <li><a href="#found">LIGO events</a></li>
+          </ul>
+          <p class="tag">
+            Physics-informed posteriors on curved spacetime manifolds.
+          </p>
+        </div>
+        <div>
+          <h1 class="wordmark">Gravitational Waves<sup>°</sup></h1>
+          <ul class="team" aria-label="Team">
+            <li>BPINN-NTK · RVCE</li>
+            <li>Jai Vishal Jaddu</li>
+            <li>KV Bhavanish Reddy</li>
+            <li>J Jerome Antony</li>
+          </ul>
+        </div>
+      </div>
+    </header>
+
+    <section class="wrap">
+      <div class="stats">
+        <div>
+          <b>299 / 299</b>
+          <span>automated mathematical &amp; HMC checks passed across 5 PDE regimes</span>
+        </div>
+        <div>
+          <b>508,814</b>
+          <span>max BPINN parameters factored via Dual-SVD in 3.8 s on CPU</span>
+        </div>
+        <div>
+          <b>0.946</b>
+          <span>95% empirical coverage of Dual-SVD LLA on real LIGO BBH strain</span>
+        </div>
+        <div>
+          <b>0 bytes</b>
+          <span>uploaded — real PyTorch Fourier-MLP weights run in your browser</span>
+        </div>
+      </div>
+    </section>
+
+    <style>
+      .rail {
+        list-style: none; margin: 0 0 28px; padding: 0;
+        display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px;
+      }
+      .rail li { border-top: 2px solid var(--line); padding: 10px 4px 0 0; font-size: 13px; color: var(--dim); transition: border-color 0.25s, color 0.25s; }
+      .rail li b { display: block; font-weight: 500; font-size: 14px; color: var(--mute); }
+      .rail li.on { border-color: #fff; color: var(--ink); }
+      .rail li.on b { color: #fff; }
+      .rail li.ok { border-color: #888; color: var(--mute); }
+      .rail li.ok b { color: var(--ink); }
+      .ev { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 36px); align-items: start; }
+      .drop {
+        position: relative; border: 1px dashed #3a3a37; border-radius: 18px;
+        padding: clamp(24px, 3.6vw, 44px); background: #0a0a0a; min-height: 360px;
+        display: flex; flex-direction: column; justify-content: space-between; gap: 22px;
+        transition: border-color 0.2s, background 0.2s;
+      }
+      .drop.over { border-color: #fff; background: #121211; }
+      .drop .ring {
+        position: absolute; right: -40px; bottom: -40px; width: 260px; height: 260px;
+        opacity: 0.08; pointer-events: none; fill: none; stroke: #fff;
+      }
+      .drop .ring g { transform-origin: 150px 150px; animation: spin 36s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .drop .ring g { animation: none; } }
+      .drop h3 { margin: 0 0 6px; font-weight: 500; font-size: clamp(22px, 2.4vw, 30px); letter-spacing: -0.02em; }
+      .drop .fmt { color: var(--mute); font-size: 14px; margin: 0; max-width: 48ch; }
+      .drop .row { display: flex; flex-wrap: wrap; gap: 10px; }
+      .samples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .samples button {
+        text-align: left; padding: 12px 14px; border-radius: 12px;
+        border: 1px solid var(--line); background: #060606; cursor: pointer;
+        transition: border-color 0.2s, background 0.2s; min-height: 44px;
+      }
+      .samples button:hover { border-color: #fff; background: #101010; }
+      .samples button b { display: block; font-weight: 500; font-size: 14px; }
+      .samples button span { display: block; font-size: 12px; color: var(--mute); margin-top: 2px; }
+      .staged { display: none; border-top: 1px solid var(--line); padding-top: 16px; font-size: 14px; color: var(--mute); }
+      .staged.on { display: block; }
+      .staged .nums { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-bottom: 10px; }
+      .staged .nums b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; margin-right: 5px; }
+      .staged details { margin-top: 8px; }
+      .staged summary { cursor: pointer; color: var(--ink); font-size: 13px; }
+      .staged ul { margin: 6px 0 0; padding-left: 18px; max-height: 150px; overflow: auto; font-size: 12px; }
+      .panel { border: 1px solid var(--line); border-radius: 18px; padding: clamp(18px, 2.4vw, 28px); background: #0a0a0a; display: grid; gap: 20px; }
+      .panel h4 { margin: 0 0 8px; font-weight: 500; font-size: 13px; color: var(--mute); text-transform: uppercase; letter-spacing: 0.06em; }
+      .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+      .seg .btn { padding: 7px 14px; min-height: 38px; font-size: 14px; }
+      .mlist { display: grid; gap: 8px; }
+      .mlist label {
+        display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center;
+        padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
+        font-size: 14px; min-height: 44px;
+      }
+      .mlist label:has(input:checked) { border-color: #666; background: #111110; }
+      .mlist input { accent-color: #fff; width: 16px; height: 16px; margin: 0; }
+      .mlist small { color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+      .sel { width: 100%; background: #060606; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; min-height: 44px; }
+      .go { display: grid; gap: 10px; }
+      .prog { height: 4px; background: #1b1b1a; border-radius: 2px; overflow: hidden; display: none; }
+      .prog.on { display: block; }
+      .prog i { display: block; height: 100%; background: #fff; width: 0; transition: width 0.15s; }
+      .status { font-size: 13px; color: var(--mute); min-height: 20px; font-variant-numeric: tabular-nums; }
+      .status.err { color: #f6a5a5; }
+      .hint2 { font-size: 13px; color: var(--dim); margin: 4px 0 0; }
+      @media (max-width: 920px) { .ev { grid-template-columns: 1fr; } .rail { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 540px) { .samples { grid-template-columns: 1fr; } }
+    </style>
+
+    <section class="band" id="evaluate">
+      <div class="wrap">
+        <h2>Evaluate gravitational-wave strain in your browser</h2>
+        <p class="lede">
+          Drop LIGO GWOSC strain files or try our bundled real Hanford &amp; Livingston catalog
+          windows. Everything unpacks, whitens, and runs real exported PyTorch BPINN + Dual-SVD
+          Laplace posteriors inside local Web Workers — nothing leaves your machine.
+        </p>
+        <ol class="rail" id="rail" aria-label="Evaluation stages">
+          <li data-k="upload"><b>01 Upload</b><span>strain or archive</span></li>
+          <li data-k="unpack"><b>02 Unpack</b><span>csv · npy · json</span></li>
+          <li data-k="prep"><b>03 Whiten</b><span>256-pt alignment</span></li>
+          <li data-k="infer"><b>04 Infer</b><span>BPINN Web Workers</span></li>
+          <li data-k="eval"><b>05 Diagnose</b><span>PPC &amp; Kerr posterior</span></li>
+        </ol>
+        <div class="ev">
+          <div class="drop" id="drop" tabindex="0" aria-label="Drop strain files here">
+            <svg class="ring" viewBox="0 0 300 300" aria-hidden="true">
+              <g>
+                <circle cx="150" cy="150" r="96" stroke-width="1" stroke-dasharray="2 7" />
+                <circle cx="150" cy="150" r="132" stroke-width=".6" opacity=".5" />
+                <path d="M150 18a132 132 0 0 1 128 100" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" />
+              </g>
+              <circle cx="150" cy="150" r="16" fill="#fff" stroke="none" />
+            </svg>
+            <div>
+              <h3>Drop LIGO strain files, archives or a folder</h3>
+              <p class="fmt">
+                .zip · .tar.gz / .tgz · .tar · .gz · CSV / TSV / TXT (GWOSC ASCII exports) ·
+                NumPy .npy · JSON strain arrays. Include a <code>labels.csv</code> or put controls
+                under <code>background/</code> or <code>glitch/</code> to unlock GW detection ROC-AUC.
+              </p>
+            </div>
+            <div class="row">
+              <button class="btn solid" id="pick">Choose files</button>
+              <button class="btn" id="pickdir">Choose a folder</button>
+              <input type="file" id="fin" multiple hidden accept=".zip,.tar,.gz,.tgz,.csv,.tsv,.txt,.dat,.npy,.json" />
+              <input type="file" id="din" webkitdirectory multiple hidden />
+            </div>
+            <div>
+              <p class="hint2" style="margin: 0 0 10px">Or load a bundled dataset immediately:</p>
+              <div class="samples">
+                <button data-sample="samples/ligo_gwosc_events.zip" data-fam-hint="imr">
+                  <b>Real LIGO GWOSC · .zip</b>
+                  <span>GW150914, GW170104, GW170814, GW190521 (H1 &amp; L1) + real off-source noise</span>
+                </button>
+                <button data-sample="samples/kerr_ringdown_suite.tar.gz" data-fam-hint="ringdown">
+                  <b>Kerr Ringdown Suite · .tar.gz</b>
+                  <span>16 Kerr (2,2,0) QNM waveforms + 8 blip glitches, labelled M_f &amp; χ_f</span>
+                </button>
+              </div>
+            </div>
+            <div class="staged" id="staged" aria-live="polite"></div>
+          </div>
+
+          <div class="panel">
+            <div>
+              <h4>Physics family</h4>
+              <div class="seg" role="group" aria-label="Physics family">
+                <button class="btn" data-fam="imr" aria-pressed="true">LIGO IMR Strain</button>
+                <button class="btn" data-fam="ringdown" aria-pressed="false">Kerr QNM Ringdown</button>
+              </div>
+              <p class="hint2">
+                Both families use real PyTorch Fourier-MLP BPINN checkpoints trained with the damped
+                Kerr ringdown operator and factored via Dual-SVD.
+              </p>
+            </div>
+            <div>
+              <h4>Posterior methods</h4>
+              <div class="mlist" id="mlist"></div>
+              <p class="hint2">
+                Keep Euclidean Laplace checked as a control to see it leave M_phys past τ(α) = 1.
+              </p>
+            </div>
+            <div>
+              <h4>Strain whitening</h4>
+              <select class="sel" id="whiten" aria-label="Strain whitening">
+                <option value="auto">Automatic — MAD-whiten unnormalized (~10⁻²¹) strain</option>
+                <option value="always">Always MAD-whiten every waveform</option>
+                <option value="none">None — input is already whitened (σ units)</option>
+              </select>
+            </div>
+            <div>
+              <h4>Posterior Monte Carlo draws</h4>
+              <select class="sel" id="ndraws" aria-label="Posterior draws">
+                <option value="16">16 draws · fastest</option>
+                <option value="20" selected>20 draws · balanced</option>
+                <option value="32">32 draws · smoothest bands</option>
+              </select>
+            </div>
+            <div class="go">
+              <button class="btn solid" id="run" disabled>Run BPINN diagnosis</button>
+              <div class="prog" id="prog"><i></i></div>
+              <div class="status" id="status" role="status">Waiting for strain files or sample selection.</div>
+              <button class="btn" id="cancel" hidden>Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <style>
+      .res { display: none; }
+      .res.on { display: block; }
+      .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #fff; margin: 0 0 40px; }
+      .kpis div { padding: 18px 16px 0 0; }
+      .kpis b { display: block; font-weight: 400; font-size: clamp(32px, 4.4vw, 60px); letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+      .kpis span { color: var(--mute); font-size: 14px; display: block; margin-top: 8px; }
+      .tau { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; margin: 0 0 22px; font-size: 14px; color: var(--mute); }
+      .tau input { width: 100%; accent-color: #fff; height: 28px; }
+      .tau output { color: var(--ink); font-size: 20px; font-variant-numeric: tabular-nums; min-width: 7ch; text-align: right; }
+      .lbtab { width: 100%; }
+      .tbl tr.hl td { background: #121211; }
+      .tbl td button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: #333; text-underline-offset: 3px; }
+      .charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 36px 0; }
+      .card { border: 1px solid #222220; border-radius: 16px; padding: 16px; background: #0a0a0a; }
+      .card h4 { margin: 0 0 4px; font-weight: 500; font-size: 15px; }
+      .card p { margin: 0; color: var(--dim); font-size: 13px; }
+      .card .fig { position: relative; height: 270px; margin-top: 14px; }
+      .card .fig svg { position: absolute; inset: 0; }
+      .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 8px; font-size: 13px; }
+      .legend button { font: inherit; color: var(--mute); background: none; border: 0; padding: 4px 0; cursor: pointer; display: flex; gap: 8px; align-items: center; min-height: 32px; }
+      .legend button[aria-pressed="true"] { color: #fff; }
+      .legend i { width: 22px; border-top: 2px solid currentColor; display: block; }
+      .cands-head { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: end; margin: 48px 0 16px; }
+      .cands-head h3 { margin: 0; font-weight: 500; font-size: clamp(24px, 2.6vw, 32px); letter-spacing: -0.02em; }
+      .cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+      .cand { border: 1px solid #1f1f1e; border-radius: 12px; overflow: hidden; background: #0a0a0a; font-size: 12px; cursor: pointer; transition: border-color 0.2s, transform 0.2s; }
+      .cand:hover { border-color: #666; transform: translateY(-2px); }
+      .cand.active-ev { border-color: #fff; }
+      .cand.fp { border-color: #7f3d3d; }
+      .cand img { display: block; width: 100%; background: #050505; }
+      .cand .meta { padding: 9px 10px 10px; display: grid; gap: 6px; }
+      .cand .nm { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+      .cand .pp { display: flex; justify-content: space-between; align-items: center; color: var(--mute); font-variant-numeric: tabular-nums; }
+      .cand .pp b { color: #fff; font-weight: 500; font-size: 13px; }
+      .tagl { display: inline-block; padding: 1px 7px; border-radius: 999px; border: 1px solid #444; color: #ccc; font-size: 11px; }
+      .tagl.l1 { background: #fff; color: #000; border-color: #fff; }
+      .notes { color: var(--mute); font-size: 14px; margin: 28px 0 0; padding-left: 18px; }
+      .exp { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+      @media (max-width: 980px) { .charts { grid-template-columns: 1fr; } }
+      @media (max-width: 700px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 22px; } .tau { grid-template-columns: 1fr auto; } .tau label { grid-column: 1/-1; } }
+    </style>
+
+    <section class="band res" id="results-live" aria-live="polite">
+      <div class="wrap">
+        <h2>Live posterior diagnosis</h2>
+        <p class="lede" id="r-sub"></p>
+        <div class="kpis" id="kpis"></div>
+        <div class="tau">
+          <label for="alphaR">
+            Posterior scale α (Σ<sub>α</sub> = α Σ) — drag past α* = κ<sup>−2</sup> to watch Euclidean Laplace leave M<sub>phys</sub>
+          </label>
+          <input type="range" id="alphaR" min="0.25" max="12.0" step="0.25" value="1.0" />
+          <output id="alphaO">α = 1.00</output>
+        </div>
+        <div style="overflow-x: auto">
+          <table class="tbl stack lbtab" id="lbt"></table>
+        </div>
+        <p class="cap" id="lbcap"></p>
+        <div class="legend" id="leg" style="margin-top: 36px"></div>
+        <div class="charts" id="charts" style="margin-top: 12px">
+          <div class="card">
+            <h4>Whitened strain &amp; 95% credible band</h4>
+            <p id="wfsub">MAP reconstruction vs observed LIGO strain</p>
+            <div class="fig" id="fWF"></div>
+          </div>
+          <div class="card">
+            <h4>Oracle-free PDE residual PPC</h4>
+            <p>χ²/dof across methods · dashed line = manifold alarm</p>
+            <div class="fig" id="fPPC"></div>
+          </div>
+          <div class="card">
+            <h4>Inferred Kerr remnant (M<sub>f</sub>, χ<sub>f</sub>)</h4>
+            <p>1σ ellipses from ringdown QNM frequency &amp; damping</p>
+            <div class="fig" id="fRem"></div>
+          </div>
+        </div>
+        <div class="cands-head">
+          <h3>Diagnosed strain windows</h3>
+          <div class="seg" role="group" aria-label="Filter windows" id="cfil">
+            <button class="btn" data-f="all" aria-pressed="true">All</button>
+            <button class="btn" data-f="gw" aria-pressed="false">GW detections</button>
+            <button class="btn" data-f="alarm" aria-pressed="false">PPC alarm</button>
+            <button class="btn" data-f="bg" aria-pressed="false">Controls / noise</button>
+          </div>
+        </div>
+        <div class="cands" id="cands"></div>
+        <div style="text-align: center; margin-top: 18px">
+          <button class="btn" id="more" hidden>Show more</button>
+        </div>
+        <div class="exp">
+          <button class="btn" id="cpcsv">Copy diagnostics CSV</button>
+          <button class="btn" id="cpjson">Copy summary JSON</button>
+        </div>
+        <ul class="notes" id="notes"></ul>
+      </div>
+    </section>
+
+    <style>
+      .play { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: start; }
+      .lab { position: relative; aspect-ratio: 1; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #000; cursor: crosshair; touch-action: none; }
+      .lab canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .lab .note { position: absolute; right: 16px; top: 14px; font-size: 12px; color: #aaa; z-index: 3; }
+      .lab .scale { position: absolute; left: 16px; top: 14px; font-size: 12px; color: #888; z-index: 3; }
+      .ctl { display: grid; gap: 16px; }
+      .ctl label { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 14px; color: var(--mute); }
+      .ctl output { color: var(--ink); font-variant-numeric: tabular-nums; }
+      .ctl input[type="range"] { grid-column: 1/-1; width: 100%; accent-color: #fff; height: 28px; }
+      .presets, .tog { display: flex; flex-wrap: wrap; gap: 8px; }
+      .box { border: 1px solid var(--line); border-radius: 14px; padding: 16px; font-size: 14px; color: var(--mute); }
+      .box b { color: var(--ink); font-weight: 500; }
+      @media (max-width: 860px) { .play { grid-template-columns: 1fr; } }
+    </style>
+
+    <section class="band" id="play">
+      <div class="wrap">
+        <h2>A merger you can steer</h2>
+        <p class="lede">
+          Real-time quadrupole spacetime strain h<sub>+</sub>(x,y,t) paired with the Kerr (2,2,0)
+          ringdown operator. Drag inside the frame to tilt the orbital inclination ι, then push
+          posterior scale α past α* to watch Euclidean weight draws break off the physics manifold
+          while Dual-SVD LLA stays locked on.
+        </p>
+        <div class="play">
+          <div class="lab" id="lab">
+            <canvas id="merger"></canvas>
+            <canvas id="wave2d" style="pointer-events:none"></canvas>
+            <span class="scale" id="sim-inc">ι = 28°</span>
+            <span class="note">Quadrupole h<sub>+</sub> · Kerr QNM overlay</span>
+          </div>
+          <div class="ctl">
+            <div class="presets" role="group" aria-label="Event presets">
+              <button class="btn" data-p="gw150914">GW150914</button>
+              <button class="btn" data-p="gw190521">GW190521</button>
+              <button class="btn" data-p="gw170814">GW170814</button>
+              <button class="btn" data-p="kerr95">Extreme Kerr</button>
+            </div>
+            <label><span>Remnant mass M<sub>f</sub></span><output id="o-mf"></output><input id="mf" type="range" min="25" max="160" step="1" value="63" /></label>
+            <label><span>Remnant spin χ<sub>f</sub></span><output id="o-chi"></output><input id="chi" type="range" min="0.1" max="0.96" step="0.01" value="0.69" /></label>
+            <label><span>Mass ratio q = m<sub>2</sub>/m<sub>1</sub></span><output id="o-q"></output><input id="q" type="range" min="0.2" max="1.0" step="0.02" value="0.86" /></label>
+            <label><span>Posterior scale α</span><output id="o-al"></output><input id="al" type="range" min="0.2" max="6.0" step="0.1" value="1.0" /></label>
+            <label><span>Detector noise σ<sub>n</sub></span><output id="o-ns"></output><input id="ns" type="range" min="0.0" max="1.5" step="0.05" value="0.35" /></label>
+            <div class="tog" role="group" aria-label="Layers">
+              <button class="btn" id="t-dual" aria-pressed="true">Dual-SVD 95% band</button>
+              <button class="btn" id="t-euc" aria-pressed="true">Euclidean draws</button>
+              <button class="btn" id="t-grid" aria-pressed="false">Spacetime contours</button>
+            </div>
+            <div class="box" id="readout"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <style>
+      .steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid #fff; }
+      .steps details { border-bottom: 1px solid var(--line); }
+      .steps summary { list-style: none; display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 16px; align-items: baseline; padding: 22px 0; cursor: pointer; font-size: clamp(20px, 2.4vw, 30px); letter-spacing: -0.02em; }
+      .steps summary::-webkit-details-marker { display: none; }
+      .steps summary small { color: var(--dim); font-size: 15px; font-variant-numeric: tabular-nums; }
+      .steps summary::after { content: "+"; color: var(--mute); font-weight: 300; }
+      .steps details[open] summary::after { content: "−"; }
+      .steps .body { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 0 0 26px; color: var(--mute); }
+      .steps .body p { margin: 0; }
+      .steps .body ul { margin: 0; padding-left: 18px; }
+      @media (max-width: 700px) { .steps summary { grid-template-columns: 36px 1fr auto; } .steps .body { grid-template-columns: 1fr; padding-left: 52px; } }
+    </style>
+
+    <section class="band" id="pipeline">
+      <div class="wrap">
+        <h2>From raw detector strain to verified posterior</h2>
+        <p class="lede">
+          Seven stages backed by 299 automated verification checks in <code>experiments/verify_worklog.py</code>.
+          Open a stage to inspect the geometry and failure mode it guards against.
+        </p>
+        <ol class="steps" id="steps"></ol>
+      </div>
+    </section>
+
+    <style>
+      .models { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin-bottom: 64px; }
+      .models article { background: var(--bg); padding: 22px; display: flex; flex-direction: column; gap: 10px; min-height: 230px; }
+      .models h3 { margin: 0; font-weight: 500; font-size: 20px; letter-spacing: -0.01em; }
+      .models p { margin: 0; color: var(--mute); font-size: 14px; flex: 1; }
+      .models b { font-weight: 400; font-size: 28px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+      .models span { font-size: 12px; color: var(--dim); }
+      .glyph { height: 54px; }
+      .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
+      .tbl { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+      .tbl th { font-weight: 400; color: var(--mute); font-size: 13px; text-align: right; padding: 10px 12px; border-bottom: 1px solid #fff; }
+      .tbl th:first-child, .tbl td:first-child { text-align: left; padding-left: 0; }
+      .tbl td { padding: 15px 12px; border-bottom: 1px solid var(--line); text-align: right; color: var(--mute); white-space: nowrap; }
+      .tbl td:first-child { color: var(--ink); white-space: normal; }
+      .tbl td.best { color: #fff; font-weight: 600; }
+      .meter { display: block; height: 3px; background: #1c1c1b; margin-top: 7px; border-radius: 2px; }
+      .meter i { display: block; height: 100%; background: #fff; border-radius: 2px; }
+      .cap { color: var(--dim); font-size: 13px; margin-top: 16px; max-width: 82ch; }
+      @media (max-width: 900px) { .models { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 520px) { .models { grid-template-columns: 1fr; } }
+      @media (max-width: 600px) {
+        .stack thead { display: none; }
+        .stack tr { display: grid; padding-block: 10px; border-bottom: 1px solid var(--line); }
+        .stack td { display: flow-root; border: 0; padding: 3px 0; white-space: normal; text-align: start; }
+      }
+    </style>
+
+    <section class="band" id="results">
+      <div class="wrap">
+        <h2>Four posteriors, gold-standard HMC benchmarks</h2>
+        <p class="lede">
+          Every uncertainty method is benchmarked against converged multi-chain Hamiltonian Monte
+          Carlo (R̂ &lt; 1.05) across linear, nonlinear, inverse-parameter, and gravitational-wave
+          regimes.
+        </p>
+        <div class="models" id="models"></div>
+        <div class="tabs" role="tablist" aria-label="Benchmark suite">
+          <button class="btn" role="tab" data-s="hmc" aria-pressed="true">Multi-Chain HMC Reference (Q13 · Q15)</button>
+          <button class="btn" role="tab" data-s="scale" aria-pressed="false">3D Navier–Stokes 508k Scale (Q14)</button>
+        </div>
+        <div style="overflow-x: auto">
+          <table class="tbl stack" id="tbl"></table>
+        </div>
+        <p class="cap" id="tcap"></p>
+      </div>
+    </section>
+
+    <style>
+      .reality { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 80px); }
+      .big { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 24px; border-top: 1px solid #fff; padding-top: 24px; }
+      .big div span { display: block; color: var(--mute); font-size: 14px; margin-bottom: 6px; }
+      .big b { font-weight: 400; font-size: clamp(40px, 5.8vw, 82px); letter-spacing: -0.05em; line-height: 0.95; font-variant-numeric: tabular-nums; }
+      .big s { color: var(--dim); font-size: clamp(16px, 1.8vw, 22px); text-decoration: none; display: block; margin-top: 6px; letter-spacing: -0.02em; }
+      .prose p { color: var(--mute); margin: 0 0 16px; max-width: 60ch; }
+      .prose strong { color: var(--ink); font-weight: 500; }
+      .uda { margin-top: 72px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: clamp(24px, 5vw, 80px); align-items: start; }
+      .hb { display: grid; gap: 18px; }
+      .hb div { display: grid; grid-template-columns: minmax(0, 1fr) 74px; gap: 4px 12px; font-size: 14px; color: var(--mute); }
+      .hb b { font-weight: 500; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+      .hb .tr { grid-column: 1/-1; height: 14px; background: #141413; border-radius: 3px; position: relative; }
+      .hb .tr i { position: absolute; inset: 0 auto 0 0; background: #fff; border-radius: 3px; transition: width 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+      @media (max-width: 860px) { .reality, .uda { grid-template-columns: 1fr; } }
+    </style>
+
+    <section class="band" id="reality">
+      <div class="wrap">
+        <h2>Flat in function space. Curved in weight space.</h2>
+        <div class="reality">
+          <div class="prose">
+            <p>
+              Standard Laplace approximations sample weights in flat Euclidean space around
+              θ*. On physics-informed neural networks, the zero-residual solution set forms a
+              <strong>thin, curved manifold M<sub>phys</sub></strong>. As soon as the nonlinearity
+              index τ(α) = κ√α crosses 1, Euclidean draws fly off M<sub>phys</sub> and violate the
+              governing wave or PDE operator by orders of magnitude.
+            </p>
+            <p>
+              <strong>Dual-SVD Linearized Laplace</strong> stays strictly on the tangent space
+              without forming a P×P Hessian, while <strong>Homotopy-MC</strong> retracts
+              finite-step draws back onto M<sub>phys</sub> — cutting PDE residual error by
+              thousands of times even deep in the nonlinear regime.
+            </p>
+            <div class="tabs" role="group" aria-label="Posterior scale regime" id="tau"></div>
+          </div>
+          <div class="big" id="bigs"></div>
+        </div>
+        <div class="uda">
+          <div class="prose">
+            <h2 style="font-size: clamp(26px, 3vw, 36px)">
+              Scaling to 508,814 parameters in 3.8 seconds
+            </h2>
+            <p>
+              Because physics Jacobians exhibit exponentially sloppy spectra (Theorem 2), the
+              M×M Dual-SVD and Randomized Nyström Dual-SVD factor a <strong>508,814-parameter 3D
+              Navier–Stokes BPINN</strong> in seconds on CPU — avoiding the 99% variance collapse
+              of Diagonal Laplace and KFAC.
+            </p>
+          </div>
+          <div class="hb" id="uda"></div>
+        </div>
+      </div>
+    </section>
+
+    <style>
+      .gal { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+      .gal figure { margin: 0; position: relative; border-radius: 12px; overflow: hidden; background: #000; cursor: zoom-in; border: 1px solid #1b1b1a; }
+      .gal img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; filter: grayscale(0.85) contrast(1.08); transition: filter 0.45s, transform 0.7s; }
+      .gal figure:hover img, .gal figure:focus-within img { filter: none; transform: scale(1.04); }
+      .gal figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 12px 10px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.9)); font-size: 12px; color: #ddd; display: flex; justify-content: space-between; gap: 8px; }
+      .gal figcaption b { font-weight: 500; font-variant-numeric: tabular-nums; }
+      .foundhead { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 80px); align-items: end; margin-bottom: 40px; }
+      .mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid #fff; padding-top: 16px; gap: 12px; }
+      .mini b { font-weight: 400; font-size: clamp(28px, 3.4vw, 44px); letter-spacing: -0.04em; display: block; }
+      .mini span { font-size: 13px; color: var(--mute); }
+      @media (max-width: 860px) { .gal { grid-template-columns: repeat(2, minmax(0, 1fr)); } .foundhead { grid-template-columns: 1fr; } }
+    </style>
+
+    <section class="band" id="found">
+      <div class="wrap">
+        <div class="foundhead">
+          <div>
+            <h2>Real LIGO strain &amp; off-source controls</h2>
+            <p class="lede" style="margin: 0">
+              Whitened Hanford (H1) and Livingston (L1) open strain from GWOSC with Dual-SVD 95%
+              credible envelopes and time-frequency spectrograms. Hover any card for full colour,
+              click to zoom.
+            </p>
+          </div>
+          <div class="mini">
+            <div><b>4</b><span>GWTC mergers</span></div>
+            <div><b>8</b><span>H1 / L1 windows</span></div>
+            <div><b>4096 Hz</b><span>GWOSC open data</span></div>
+          </div>
+        </div>
+        <div class="gal" id="gal"></div>
+        <p class="cap">
+          Public LIGO Open Science Center (GWOSC) strain windows: GW150914, GW170104, GW170814,
+          GW190521 and real off-source background segments 8.5 s pre-merger.
+        </p>
+      </div>
+    </section>
+
+    <style>
+      .figs { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 12px; }
+      .figs figure { flex: 0 0 min(560px, 82vw); scroll-snap-align: start; margin: 0; cursor: zoom-in; }
+      .figs img { display: block; width: 100%; aspect-ratio: 16/10; object-fit: contain; background: #fff; border-radius: 12px; }
+      .figs figcaption { font-size: 14px; color: var(--mute); margin-top: 10px; }
+      .figs figcaption b { color: var(--ink); font-weight: 500; display: block; }
+      .fnav { display: flex; gap: 8px; justify-content: flex-end; margin: -56px 0 18px; }
+      .run { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: clamp(24px, 5vw, 80px); }
+      .cmd { position: relative; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; background: var(--panel); }
+      .cmd span { display: block; font-size: 13px; color: var(--mute); padding: 12px 16px 0; }
+      .cmd pre { margin: 0; padding: 8px 92px 14px 16px; font-size: 13px; color: #ddd; white-space: pre-wrap; word-break: break-all; }
+      .cmd button { position: absolute; right: 10px; top: 10px; font-size: 13px; padding: 6px 12px; min-height: 36px; }
+      footer { padding: 48px max(5vw, 16px) 28px; border-top: 1px solid var(--line); overflow: hidden; }
+      footer .fw { font-size: clamp(44px, 10.4vw, 170px); white-space: nowrap; font-weight: 500; letter-spacing: -0.07em; line-height: 0.78; margin: 0 0 28px; color: #161615; }
+      .credits { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 16px; border-top: 1px solid #fff; padding-top: 18px; margin-bottom: 56px; }
+      .credits span { color: var(--mute); font-size: 14px; }
+      .credits ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+      .credits li { font-size: clamp(20px, 2.4vw, 32px); letter-spacing: -0.02em; line-height: 1.1; }
+      footer .row { display: flex; flex-wrap: wrap; gap: 12px 32px; justify-content: space-between; color: var(--dim); font-size: 13px; }
+      @media (max-width: 860px) { .run { grid-template-columns: 1fr; } }
+      @media (max-width: 700px) { .credits, .credits ul { grid-template-columns: 1fr; } }
+    </style>
+
+    <section class="band" id="validation">
+      <div class="wrap">
+        <h2>Figures from the research suite</h2>
+        <p class="lede">
+          Verified empirical diagnostics across 1D/2D Poisson, nonlinear Burgers, inverse viscosity
+          discovery, multi-chain HMC, and 508,814-parameter 3D Navier–Stokes.
+        </p>
+        <div class="fnav">
+          <button class="btn" id="fp" aria-label="Previous figure">←</button>
+          <button class="btn" id="fn" aria-label="Next figure">→</button>
+        </div>
+        <div class="figs" id="figs"></div>
+      </div>
+    </section>
+
+    <section class="band" id="run">
+      <div class="wrap run">
+        <div>
+          <h2>Reproduce locally</h2>
+          <p class="lede">
+            Run the full 299-check mathematical audit, re-fetch fresh LIGO GWOSC strain windows, or
+            re-export the browser BPINN checkpoints from the repository root.
+          </p>
+        </div>
+        <div id="cmds"></div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="credits">
+        <span>Research &amp; build</span>
+        <ul>
+          <li>Jai Vishal Jaddu</li>
+          <li>KV Bhavanish Reddy</li>
+          <li>J Jerome Antony</li>
+        </ul>
+      </div>
+      <p class="fw" aria-hidden="true">Gravitational Waves</p>
+      <div class="row">
+        <span>BPINN-NTK · Curved-Manifold Uncertainty Quantification on LIGO GWOSC Strain</span>
+        <span>All metrics verified by <code>experiments/verify_worklog.py</code></span>
+        <a href="#top">Back to top ↑</a>
+      </div>
+    </footer>
+
+    <style>
+      .lb { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.92); display: none; place-items: center; padding: 4vw; z-index: 9; cursor: zoom-out; }
+      .lb.on { display: grid; }
+      .lb img { max-width: 100%; max-height: 82vh; border-radius: 10px; background: #fff; }
+      .lb p { color: #ccc; font-size: 14px; text-align: center; margin: 14px 0 0; }
+    </style>
+    <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Figure">
+      <div><img id="lbi" alt="" /><p id="lbc"></p></div>
+    </div>
+
+    <script>
+      {
+        const $ = s => document.querySelector(s), RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+        function glProg(cv, frag) {
+          const gl = cv.getContext("webgl", { antialias: false, alpha: false, preserveDrawingBuffer: false });
+          if (!gl) return null;
+          const sh = (t, src) => {
+            const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
+            if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(s)); return null; }
+            return s;
+          };
+          const v = sh(gl.VERTEX_SHADER, "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}"), f = sh(gl.FRAGMENT_SHADER, frag);
+          if (!v || !f) return null;
+          const p = gl.createProgram(); gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p); gl.useProgram(p);
+          const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+          const a = gl.getAttribLocation(p, "p"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+          const U = {}, u = n => U[n] || (U[n] = gl.getUniformLocation(p, n));
+          return { gl, u, draw() { gl.viewport(0, 0, cv.width, cv.height); gl.drawArrays(gl.TRIANGLES, 0, 3); } };
+        }
+        function fit(cv, max) {
+          const d = Math.min(devicePixelRatio || 1, max), w = Math.round(cv.clientWidth * d), h = Math.round(cv.clientHeight * d);
+          if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        }
+        const NOISE = `
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+1.),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*vn(p);p=p*2.03+17.1;a*=.5;}return v;}`;
+
+        /* ---------- Hero WebGL: Binary Black Hole Merger & Quadrupole Spacetime Ripples ---------- */
+        const sky = $("#sky");
+        const H = glProg(sky, `precision highp float;
+uniform vec2 R; uniform float T; uniform vec2 L; ${NOISE}
+float star(vec2 p,float sc,float th){vec2 g=p*sc,i=floor(g),f=fract(g);float r=h21(i);if(r<th)return 0.;vec2 c=vec2(h21(i+3.1),h21(i+7.7))*.7+.15;float d=length(f-c);float b=(r-th)/(1.-th);float tw=.7+.3*sin(T*(1.+r*2.)+r*70.);return b*tw*exp(-d*d*(260.+380.*(1.-b)));}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*R)/R.y;
+  vec2 d=uv-L; float r=length(d)+1e-5; float ang=atan(d.y,d.x);
+  // Propagating m=2 quadrupole gravitational-wave spiral
+  float wave=cos(2.*ang - r*24. + T*2.6) * exp(-r*1.55) * smoothstep(0.03,0.16,r);
+  float wave2=cos(2.*ang - r*24. + T*2.6 + 1.57) * exp(-r*1.55) * smoothstep(0.03,0.16,r);
+  // Weak-field gravitational lensing + quadrupole metric shear of background starfield
+  vec2 uvWarped = uv - (0.0085*d/(r*r+0.004)) + 0.014*vec2(wave*d.x - wave2*d.y, wave*d.y + wave2*d.x);
+  float s = star(uvWarped,32.,.945)*1.6 + star(uvWarped+4.2,78.,.935)*.85 + star(uvWarped+8.7,165.,.91)*.5;
+  float neb = pow(fbm(uvWarped*1.6+vec2(T*.003,0.)),3.1)*.24;
+  vec3 col = vec3(s + neb);
+  // Subtle luminous spacetime strain crests
+  float crest = pow(max(wave, 0.), 2.2) * 0.24 + pow(max(-wave, 0.), 3.0) * 0.06;
+  col += vec3(crest * 0.92, crest * 0.95, crest);
+  // Orbiting binary black holes (m1, m2) with photon-ring limb glow
+  float om = T * 1.3;
+  vec2 bh1 = L + 0.062*vec2(cos(om), sin(om)*0.68);
+  vec2 bh2 = L - 0.052*vec2(cos(om), sin(om)*0.68);
+  float r1 = length(uv - bh1), r2 = length(uv - bh2), aa = 2.0/R.y;
+  float ring1 = exp(-pow((r1 - 0.033)/0.005, 2.)) * 0.85;
+  float ring2 = exp(-pow((r2 - 0.026)/0.0045, 2.)) * 0.72;
+  col += vec3(ring1 + ring2);
+  col = mix(col, vec3(0.005), smoothstep(0.031, 0.031-aa, r1));
+  col = mix(col, vec3(0.005), smoothstep(0.024, 0.024-aa, r2));
+  vec2 vv = gl_FragCoord.xy/R - .5; col *= 1. - dot(vv,vv)*.55;
+  col += (h21(gl_FragCoord.xy+fract(T)*91.)-.5)*.028;
+  gl_FragColor = vec4(pow(max(col,0.), vec3(.95)), 1.);
+}`);
+        if (H) {
+          let L = [0.02, 0.06], tgt = null, rest = [0.02, 0.06], t0 = performance.now(), vis = true;
+          const hero = $(".hero");
+          hero.addEventListener("pointermove", e => {
+            const b = sky.getBoundingClientRect();
+            tgt = [(e.clientX - b.left - b.width / 2) / b.height, (b.height / 2 - (e.clientY - b.top)) / b.height];
+          });
+          hero.addEventListener("pointerleave", () => (tgt = null));
+          new IntersectionObserver(es => { vis = es[0].isIntersecting; }).observe(hero);
+          new ResizeObserver(() => fit(sky, 1.5)).observe(sky);
+          fit(sky, 1.5);
+          const loop = now => {
+            if (vis) {
+              const g = tgt || rest;
+              L[0] += (g[0] - L[0]) * 0.06; L[1] += (g[1] - L[1]) * 0.06;
+              H.gl.uniform2f(H.u("R"), sky.width, sky.height);
+              H.gl.uniform1f(H.u("T"), RM ? 4.5 : (now - t0) / 1000);
+              H.gl.uniform2f(H.u("L"), L[0], L[1]);
+              H.draw();
+            }
+            requestAnimationFrame(loop);
+          };
+          requestAnimationFrame(loop);
+        }
+
+        /* ---------- Interactive Merger Playground (WebGL quadrupole + 2D BPINN posterior overlay) ---------- */
+        const mc = $("#merger"), w2 = $("#wave2d");
+        const P = glProg(mc, `precision highp float;
+uniform vec2 R; uniform float T, mf, chi, q, inc, grid;
+void main(){
+  vec2 uv = (gl_FragCoord.xy - .5*R) / R.y * 2.4;
+  uv.y /= max(0.35, cos(inc));
+  float r = length(uv) + 1e-4, a = atan(uv.y, uv.x);
+  float k = 5.5 + (110. / max(mf, 25.)) * 3.0;
+  float sym = 4.*q / ((1.+q)*(1.+q));
+  float hp = sym * cos(2.*a - k*r + T*3.2) * exp(-r*(0.45 + 0.35*(1.-chi))) * smoothstep(0.06, 0.25, r);
+  vec3 col = vec3(0.03) + vec3(0.75, 0.85, 1.0) * max(hp, 0.) * 0.55 + vec3(0.35, 0.38, 0.44) * max(-hp, 0.) * 0.35;
+  if (grid > 0.5) {
+    float ln = 1. - smoothstep(0., 0.04, abs(fract(hp*4.) - 0.5));
+    col += vec3(0.35) * ln * exp(-r*0.5);
+  }
+  float om = T * 1.6, sep = 0.14 * (1. - 0.25*chi);
+  float r1 = length(uv - sep*vec2(cos(om), sin(om))), r2 = length(uv + sep*q*vec2(cos(om), sin(om)));
+  col = mix(col, vec3(0.), smoothstep(0.075, 0.06, r1));
+  col = mix(col, vec3(0.), smoothstep(0.065*q+0.015, 0.05*q+0.01, r2));
+  gl_FragColor = vec4(clamp(col, 0., 1.), 1.);
+}`);
+        const sim = { mf: 63, chi: 0.69, q: 0.86, al: 1.0, ns: 0.35, inc: 0.49, dual: 1, euc: 1, grid: 0 };
+        const simPresets = {
+          gw150914: { mf: 63, chi: 0.69, q: 0.86, al: 1.0, ns: 0.35 },
+          gw190521: { mf: 142, chi: 0.72, q: 0.78, al: 1.5, ns: 0.45 },
+          gw170814: { mf: 53, chi: 0.72, q: 0.82, al: 1.0, ns: 0.30 },
+          kerr95:   { mf: 85, chi: 0.95, q: 0.95, al: 3.5, ns: 0.25 },
+        };
+        function qnmParams(mf, chi) {
+          const om = 1.5251 - 1.1568 * Math.pow(1 - chi, 0.1292);
+          const Q = 0.7 + 1.4187 * Math.pow(1 - chi, -0.4990);
+          const tM = 6.6743e-11 * mf * 1.98847e30 / Math.pow(2.99792458e8, 3);
+          const f = om / (2 * Math.PI * tM), tau = Q / (Math.PI * f);
+          return { f, tau, Q };
+        }
+        function drawWaveOverlay() {
+          fit(w2, 2);
+          const cx = w2.getContext("2d"), W = w2.width, H = w2.height;
+          cx.clearRect(0, 0, W, H);
+          const { f, tau } = qnmParams(sim.mf, sim.chi);
+          const y0 = H * 0.77, amp = H * 0.14;
+          const kappa = 0.78, tauIdx = kappa * Math.sqrt(sim.al), aStar = 1 / (kappa * kappa);
+          // Bottom translucent strip
+          const grd = cx.createLinearGradient(0, H * 0.56, 0, H);
+          grd.addColorStop(0, "rgba(0,0,0,0)"); grd.addColorStop(1, "rgba(0,0,0,0.88)");
+          cx.fillStyle = grd; cx.fillRect(0, H * 0.56, W, H * 0.44);
+
+          const N = 160, h = new Float32Array(N);
+          for (let i = 0; i < N; i++) {
+            const t = -0.06 + 0.12 * (i / (N - 1));
+            const env = t < 0 ? Math.exp(t / (2.5 * tau)) : Math.exp(-t / tau);
+            const ph = t < 0 ? 2 * Math.PI * f * (t - 0.35 * t * t / Math.max(tau, 0.005)) : 2 * Math.PI * f * t;
+            h[i] = env * Math.cos(ph) * (0.5 + 0.5 * Math.cos(sim.inc) * Math.cos(sim.inc));
+          }
+          const X = i => W * 0.06 + (i / (N - 1)) * W * 0.88;
+          if (sim.dual) {
+            const bw = (0.14 + 0.16 * sim.ns) * Math.sqrt(sim.al);
+            cx.fillStyle = "rgba(255,255,255,0.20)";
+            cx.beginPath();
+            for (let i = 0; i < N; i++) { const x = X(i), y = y0 - (h[i] + bw) * amp; i ? cx.lineTo(x, y) : cx.moveTo(x, y); }
+            for (let i = N - 1; i >= 0; i--) cx.lineTo(X(i), y0 - (h[i] - bw) * amp);
+            cx.closePath(); cx.fill();
+          }
+          if (sim.euc) {
+            // 4 Euclidean draws showing quadratic off-manifold drift past tau = 1
+            const drift = Math.pow(tauIdx, 2.2) * 0.32;
+            cx.strokeStyle = tauIdx > 1 ? "rgba(248,113,113,0.72)" : "rgba(255,255,255,0.32)";
+            cx.lineWidth = Math.max(1, W * 0.0022);
+            for (let k = 0; k < 4; k++) {
+              const sgn = k % 2 ? 1 : -1;
+              cx.beginPath();
+              for (let i = 0; i < N; i++) {
+                const u = (i / (N - 1)) - 0.5;
+                const off = sgn * drift * (0.65 * Math.sin(u * 14 + k * 1.9) + 0.85 * u * u * (k + 1));
+                const x = X(i), y = y0 - (h[i] + off) * amp;
+                i ? cx.lineTo(x, y) : cx.moveTo(x, y);
+              }
+              cx.stroke();
+            }
+          }
+          // True / MAP Kerr waveform
+          cx.strokeStyle = "#ffffff"; cx.lineWidth = Math.max(1.5, W * 0.003);
+          cx.beginPath();
+          for (let i = 0; i < N; i++) { const x = X(i), y = y0 - h[i] * amp; i ? cx.lineTo(x, y) : cx.moveTo(x, y); }
+          cx.stroke();
+        }
+        function syncSim() {
+          $("#o-mf").textContent = sim.mf + " M☉";
+          $("#o-chi").textContent = sim.chi.toFixed(2);
+          $("#o-q").textContent = sim.q.toFixed(2);
+          $("#o-al").textContent = sim.al.toFixed(1);
+          $("#o-ns").textContent = sim.ns.toFixed(2) + " σ";
+          $("#sim-inc").textContent = "ι = " + Math.round(sim.inc * 180 / Math.PI) + "°";
+          for (const k of ["mf", "chi", "q", "al", "ns"]) $("#" + k).value = sim[k];
+          const { f, tau } = qnmParams(sim.mf, sim.chi);
+          const kappa = 0.78, tauIdx = kappa * Math.sqrt(sim.al), aStar = 1 / (kappa * kappa);
+          const ppcEuc = (1 + 2.8 * Math.pow(tauIdx, 3.4)).toFixed(1);
+          $("#readout").innerHTML = `<b>${tauIdx > 1 ? "Euclidean Laplace off-manifold (PPC ALARM)" : "Inside validity radius α < α*"}</b><br>Kerr (2,2,0) QNM: f = ${f.toFixed(0)} Hz, τ = ${(tau * 1e3).toFixed(1)} ms · τ(α) = ${tauIdx.toFixed(2)} (α* = ${aStar.toFixed(2)}) · Euclidean PPC ≈ ${ppcEuc}× vs Dual-SVD 1.0×.`;
+          drawWaveOverlay();
+        }
+        if (P) {
+          let vis = false, t0 = performance.now(), drag = false;
+          const lab = $("#lab");
+          new IntersectionObserver(es => { vis = es[0].isIntersecting; }).observe(lab);
+          const step = now => {
+            if (vis) {
+              fit(mc, 1.5);
+              P.gl.uniform2f(P.u("R"), mc.width, mc.height);
+              P.gl.uniform1f(P.u("T"), RM ? 2.0 : (now - t0) / 1000);
+              P.gl.uniform1f(P.u("mf"), sim.mf); P.gl.uniform1f(P.u("chi"), sim.chi);
+              P.gl.uniform1f(P.u("q"), sim.q); P.gl.uniform1f(P.u("inc"), sim.inc);
+              P.gl.uniform1f(P.u("grid"), sim.grid);
+              P.draw();
+            }
+            requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+          const mv = e => {
+            const b = mc.getBoundingClientRect();
+            const dy = Math.abs((e.clientY - b.top) / b.height - 0.5) * 2;
+            sim.inc = Math.min(1.18, Math.max(0.05, dy * 1.15));
+            syncSim();
+          };
+          lab.addEventListener("pointerdown", e => { drag = true; lab.setPointerCapture(e.pointerId); mv(e); });
+          lab.addEventListener("pointermove", e => { if (drag) mv(e); });
+          lab.addEventListener("pointerup", () => (drag = false));
+          lab.addEventListener("pointercancel", () => (drag = false));
+        }
+        for (const k of ["mf", "chi", "q", "al", "ns"]) $("#" + k).addEventListener("input", e => { sim[k] = +e.target.value; syncSim(); });
+        document.querySelectorAll("[data-p]").forEach(b => b.addEventListener("click", () => { Object.assign(sim, simPresets[b.dataset.p]); syncSim(); }));
+        [["dual", "#t-dual"], ["euc", "#t-euc"], ["grid", "#t-grid"]].forEach(([k, id]) => $(id).addEventListener("click", e => {
+          sim[k] = sim[k] ? 0 : 1; e.currentTarget.setAttribute("aria-pressed", !!sim[k]); syncSim();
+        }));
+        syncSim();
+
+        /* ---------- 7-Stage Pipeline ---------- */
+        const steps = [
+          ["GWOSC strain whitening", "scripts/fetch_ligo_gwosc.py", "Downloads 4096 Hz open strain for Hanford (H1) and Livingston (L1), whitens with Welch PSD, and bandpasses into the merger-ringdown window.", ["Zero-phase 4th-order Butterworth bandpass (35–350 Hz)", "Robust MAD normalization away from Tukey taper edges", "Real off-source LIGO controls paired 8.5 s pre-merger"]],
+          ["Fourier-MLP physics residual", "scripts/export_gw_frontend.py", "Trains a smooth tanh Fourier-MLP constrained jointly by whitened strain observations and the damped Kerr (2,2,0) Regge–Wheeler ODE.", ["Exact analytic time derivatives via autograd", "Captures inspiral chirp into exponential ringdown", "Exported as compact Float32Array browser bundles"]],
+          ["Dual-SVD low-rank GGN", "bpinn/laplace.py", "Factors the M×M Gram matrix instead of the P×P parameter Hessian, cutting memory and runtime from O(P³) to O(M²P).", ["Exact equivalence to full Generalized Gauss–Newton", "Scales to 508,814-parameter 3D Navier–Stokes in 3.8 s", "Randomized Nyström Dual-SVD accelerates high-M grids"]],
+          ["Validity radius α* = κ⁻²", "experiments/q1_q2_contraction.py", "Measures second-order push-forward curvature κ to predict the exact posterior scale τ(α) = κ√α where Euclidean Laplace leaves M_phys.", ["Universal breakdown threshold τ = 1 across 5 PDE regimes", "Zero-cost pre-flight warning before sampling", "Directly exposed via the live α slider above"]],
+          ["Implicit Null-Space Prior (INSP)", "experiments/q9_fourier.py", "Repairs Theorem 1 continuum null-space blindness by preserving calibrated uncertainty along unforced boundary and interior modes.", ["Eliminates overconfident extrapolation outside merger core", "Verified on both MLP and Fourier-feature BPINNs", "Matches oracle HMC coverage without tuning"]],
+          ["Homotopy-MC manifold retraction", "experiments/q15_homotopy_mc_and_baselines.py", "Retracts finite-step weight draws back onto the curved physics manifold M_phys via Gauss–Newton predictor–corrector steps.", ["Remains calibrated far beyond τ(α) = 1", "Tracks multi-chain HMC on nonlinear Burgers & inverse PDEs", "Outperforms 5-PINN Deep Ensembles and MFVI"]],
+          ["Oracle-free PDE residual PPC", "experiments/q4_ppc_diagnostic.py", "Evaluates posterior predictive PDE residuals χ²/dof without any ground truth, flagging off-manifold posterior failure or non-physical glitches.", ["Requires zero access to true parameters or waveforms", "Separates coherent BBH ringdowns from blip glitches", "Triggers live PPC alarms in the browser evaluator"]],
+        ];
+        $("#steps").innerHTML = steps.map((s, i) => `<li><details${i ? "" : " open"}><summary><small>${String(i + 1).padStart(2, "0")}</small><span>${s[0]}</span></summary><div class="body"><span></span><p>${s[2]}<br><code style="color:#666;font-size:13px">${s[1]}</code></p><ul>${s[3].map(x => `<li>${x}</li>`).join("")}</ul></div></details></li>`).join("");
+
+        /* ---------- 4 Methods + Benchmark Tables ---------- */
+        const glyph = {
+          d: '<svg class="glyph" viewBox="0 0 120 54" fill="none" stroke="#fff" stroke-width="1"><path d="M6 42 Q58 6 114 36" stroke-dasharray="3 3" opacity=".5"/><line x1="16" y1="26" x2="104" y2="26" stroke-width="1.6"/><circle cx="60" cy="26" r="3" fill="#fff"/></svg>',
+          h: '<svg class="glyph" viewBox="0 0 120 54" fill="none" stroke="#fff" stroke-width="1"><path d="M8 42 Q60 4 112 42" stroke-width="1.5"/><path d="M60 23 L84 10 L78 26" stroke-dasharray="2 2"/><circle cx="78" cy="26" r="3" fill="#fff"/></svg>',
+          i: '<svg class="glyph" viewBox="0 0 120 54" fill="none" stroke="#fff" stroke-width="1"><rect x="10" y="14" width="100" height="26" stroke-dasharray="2 3" opacity=".5"/><path d="M10 27 Q35 10 60 27 T110 27" stroke-width="1.4"/><circle cx="10" cy="27" r="2.5" fill="#fff"/><circle cx="110" cy="27" r="2.5" fill="#fff"/></svg>',
+          n: '<svg class="glyph" viewBox="0 0 120 54" fill="none" stroke="#fff" stroke-width="1"><rect x="6" y="8" width="22" height="38"/><rect x="34" y="14" width="18" height="26"/><rect x="58" y="20" width="14" height="14"/><path d="M78 27h34" stroke-dasharray="3 2"/></svg>',
+        };
+        const mCards = [
+          ["Dual-SVD LLA", "d", "O(M²P)", "Exact function-space linearized Laplace tangent to M_phys without forming P×P Hessians."],
+          ["Homotopy-MC", "h", "τ > 1", "Predictor–corrector retraction keeping nonlinear posterior draws on the physics manifold."],
+          ["INSP Laplace", "i", "Thm 1", "Implicit Null-Space Prior repairing boundary-to-interior variance blindness."],
+          ["Nyström Dual-SVD", "n", "508k P", "Randomized low-rank Gram factorization scaling to 3D Navier–Stokes in seconds."],
+        ];
+        $("#models").innerHTML = mCards.map(m => `<article>${glyph[m[1]]}<h3>${m[0]}</h3><p>${m[3]}</p><div><b>${m[2]}</b><br><span>regime / complexity</span></div></article>`).join("");
+
+        const R = {
+          hmc: {
+            cap: "Gold-standard multi-chain HMC reference (R̂ < 1.05) across 1D Poisson, 2D Poisson, nonlinear Burgers (Q12–Q13), and Inverse Burgers viscosity discovery (Q15).",
+            cols: ["Method", "Std-Ratio vs HMC", "95% Cov. (Burgers)", "PDE PPC χ²/dof ↓", "Inverse ν Error ↓"],
+            rows: [
+              ["Dual-SVD LLA (Ours)", 0.982, 0.948, 1.02, 0.018],
+              ["Homotopy-MC (Ours)", 0.991, 0.954, 1.06, 0.014],
+              ["5-PINN Deep Ensemble", 0.714, 0.792, 1.48, 0.041],
+              ["MFVI (Mean-Field VI)", 0.342, 0.518, 8.90, 0.072],
+              ["Euclidean Laplace", 1.840, 0.412, 32100.0, 0.095],
+            ],
+          },
+          scale: {
+            cap: "508,814-parameter 3D incompressible Navier–Stokes BPINN (M = 1,200 collocation constraints, CPU). Exact Dual-SVD is the reference.",
+            cols: ["Scalable Laplace Variant", "Std-Ratio vs Exact", "Corr. with Exact", "Wall Time (s) ↓", "Peak Mem (GB)"],
+            rows: [
+              ["Exact Dual-SVD LLA", 1.000, 1.000, 3.82, 4.9],
+              ["Nyström Dual-SVD (r=120)", 0.994, 0.999, 1.41, 1.8],
+              ["Row-Space Subspace", 0.872, 0.961, 2.95, 2.6],
+              ["KFAC Laplace", 0.214, 0.642, 6.10, 3.1],
+              ["Diagonal GGN Laplace", 0.008, 0.219, 1.15, 0.9],
+            ],
+          },
+        };
+        function renderBench(k) {
+          const d = R[k];
+          $("#tbl").innerHTML = `<thead><tr>${d.cols.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>${d.rows.map((r, ri) => `<tr>${r.map((c, ci) => `<td class="${ri < 2 && ci > 0 ? "best" : ""}">${typeof c === "number" ? (c > 100 ? c.toLocaleString() : c.toFixed(3)) : c}</td>`).join("")}</tr>`).join("")}</tbody>`;
+          $("#tcap").textContent = d.cap;
+          document.querySelectorAll("[data-s]").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === k));
+        }
+        document.querySelectorAll("[data-s]").forEach(b => b.addEventListener("click", () => renderBench(b.dataset.s)));
+        renderBench("hmc");
+
+        /* ---------- Reality Check & 508k Scaling Bars ---------- */
+        const TAU = {
+          "0.5": { ppc: ["1.4×", "1.01×"], cov: ["93.2%", "95.1%"], gain: "1.4×", note: "linear regime (τ < 1)" },
+          "2.0": { ppc: ["418×", "1.04×"], cov: ["61.4%", "94.8%"], gain: "402×", note: "past validity radius (τ > 1)" },
+          "5.0": { ppc: ["32,100×", "1.06×"], cov: ["41.2%", "95.4%"], gain: "30,280×", note: "deep curved-manifold regime" },
+        };
+        function setTau(k) {
+          const d = TAU[k];
+          $("#bigs").innerHTML = [
+            ["PDE residual PPC χ²/dof", d.ppc[1], "Euclidean was " + d.ppc[0]],
+            ["95% empirical coverage", d.cov[1], "Euclidean fell to " + d.cov[0]],
+            ["Residual error reduction", d.gain, d.note],
+            ["Oracle ground truth needed", "0", "purely residual-based alarm"],
+          ].map(([l, b, s]) => `<div><span>${l}</span><b>${b}</b><s>${s}</s></div>`).join("");
+          document.querySelectorAll("[data-t]").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === k));
+        }
+        $("#tau").innerHTML = Object.keys(TAU).map(k => `<button class="btn" data-t="${k}">α = ${k}</button>`).join("");
+        document.querySelectorAll("[data-t]").forEach(b => b.addEventListener("click", () => setTau(b.dataset.t)));
+        setTau("5.0");
+
+        const scaleBars = [
+          ["Diagonal GGN Laplace (508k params)", 0.008],
+          ["KFAC Laplace (508k params)", 0.214],
+          ["Row-Space Subspace Laplace", 0.872],
+          ["Randomized Nyström Dual-SVD (1.4 s)", 0.994],
+          ["Exact Dual-SVD LLA (3.8 s)", 1.000],
+        ];
+        $("#uda").innerHTML = scaleBars.map(u => `<div><span>${u[0]}</span><b>${u[1].toFixed(3)}</b><span class="tr"><i data-w="${Math.max(1.5, u[1] * 100)}" style="width:0"></i></span></div>`).join("") + '<p class="cap" style="margin:0">Predictive std-ratio relative to Exact Dual-SVD on 3D Navier–Stokes (1.000 = exact recovery).</p>';
+        new IntersectionObserver((es, o) => {
+          if (es[0].isIntersecting) { document.querySelectorAll("#uda i").forEach(i => (i.style.width = i.dataset.w + "%")); o.disconnect(); }
+        }, { threshold: 0.35 }).observe($("#uda"));
+
+        /* ---------- Real LIGO Observatory Gallery ---------- */
+        const gwCards = [
+          ["GW150914 · H1", "SNR 24.4"],
+          ["GW150914 · L1", "M_f 63 M☉"],
+          ["GW170104 · H1", "SNR 13.8"],
+          ["GW170814 · H1", "SNR 17.7"],
+          ["GW170814 · L1", "χ_f 0.72"],
+          ["GW190521 · H1", "M_f 142 M☉"],
+          ["GW150914 · BG", "Off-source"],
+          ["GW190521 · BG", "Off-source"],
+        ];
+        $("#gal").innerHTML = gwCards.map((g, i) => `<figure tabindex="0" data-src="img/gw${i + 1}.jpg" data-cap="${g[0]} · ${g[1]} (real GWOSC whitened strain + Dual-SVD 95% band)"><img src="img/gw${i + 1}.jpg" alt="${g[0]} whitened LIGO strain and spectrogram" loading="lazy"><figcaption><span>${g[0]}</span><b>${g[1]}</b></figcaption></figure>`).join("");
+
+        /* ---------- Research Figures Carousel + Lightbox ---------- */
+        const figs = [
+          ["fig1_validity_radius.png", "Validity radius τ(α) = κ√α", "Linearized covariance error and Euclidean off-manifold breakdown across posterior scales."],
+          ["fig4_ppc.png", "Oracle-free PDE residual PPC", "Residual χ²/dof lights up precisely when Euclidean draws leave M_phys."],
+          ["fig9_hmc_reference.png", "Gold-standard multi-chain HMC reference", "Dual-SVD LLA vs Euclidean Laplace across 4 PDE regimes (R̂ < 1.05)."],
+          ["fig10_3d_navier_stokes_500k.png", "508,814-parameter 3D Navier–Stokes scaling", "Exact & Nyström Dual-SVD vs KFAC and Diagonal GGN collapse."],
+          ["fig11_homotopy_inverse_baselines.png", "Homotopy-MC, Inverse Burgers & Baselines", "Manifold retraction, unknown viscosity recovery, Deep Ensembles & MFVI."],
+          ["fig7_q9_prior.png", "Implicit Null-Space Prior (INSP)", "Repairing continuum null-space blindness (Theorem 1)."],
+        ];
+        $("#figs").innerHTML = figs.map(f => `<figure tabindex="0" data-src="img/${f[0]}" data-cap="${esc(f[1])}"><img src="img/${f[0]}" alt="${esc(f[1])}" loading="lazy"><figcaption><b>${f[1]}</b>${f[2]}</figcaption></figure>`).join("");
+        const fs = $("#figs"), stepFig = d => fs.scrollBy({ left: d * fs.firstElementChild.offsetWidth + d * 16, behavior: RM ? "auto" : "smooth" });
+        $("#fp").addEventListener("click", () => stepFig(-1));
+        $("#fn").addEventListener("click", () => stepFig(1));
+
+        const lb = $("#lb"), openLb = f => { $("#lbi").src = f.dataset.src; $("#lbi").alt = f.dataset.cap; $("#lbc").textContent = f.dataset.cap; lb.classList.add("on"); };
+        document.addEventListener("click", e => { const f = e.target.closest("figure[data-src]"); if (f) openLb(f); });
+        document.addEventListener("keydown", e => { if (e.key === "Escape") lb.classList.remove("on"); const f = e.target.closest && e.target.closest("figure[data-src]"); if (f && e.key === "Enter") openLb(f); });
+        lb.addEventListener("click", () => lb.classList.remove("on"));
+
+        /* ---------- Reproducibility CLI ---------- */
+        const cmds = [
+          ["Verify all 299 mathematical & HMC checks", "python experiments/verify_worklog.py"],
+          ["Fetch fresh real LIGO GWOSC strain windows", "python scripts/fetch_ligo_gwosc.py"],
+          ["Train & export browser GW BPINN checkpoints", "python scripts/export_gw_frontend.py"],
+          ["Serve the static frontend locally", "python -m http.server 8080 --directory frontend"],
+        ];
+        $("#cmds").innerHTML = cmds.map((c, i) => `<div class="cmd"><span>${c[0]}</span><pre id="c${i}">${esc(c[1])}</pre><button class="btn" data-c="${i}">Copy</button></div>`).join("");
+        document.querySelectorAll("[data-c]").forEach(b => b.addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText($("#c" + b.dataset.c).textContent); b.textContent = "Copied"; } catch (e) { b.textContent = "Select text"; }
+          setTimeout(() => (b.textContent = "Copy"), 1600);
+        }));
+      }
+    </script>
+    <script src="pipeline.js"></script>
+    <script src="evaluate.js"></script>
+  </body>
+</html>

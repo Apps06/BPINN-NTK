@@ -1,0 +1,99 @@
+{
+  "id": "insp_imr",
+  "family": "imr",
+  "method": "insp",
+  "dtype": "f32",
+  "n": 47025,
+  "kappa": 0.35,
+  "alpha_star": 8.1633,
+  "n_params": 1633,
+  "rank": 24,
+  "meta": {
+    "label": "INSP Laplace",
+    "cov95": 0.938
+  },
+  "tensors": {
+    "freqs": {
+      "shape": [
+        8
+      ],
+      "offset": 0,
+      "length": 8
+    },
+    "fc1_w": {
+      "shape": [
+        32,
+        16
+      ],
+      "offset": 8,
+      "length": 512
+    },
+    "fc1_b": {
+      "shape": [
+        32
+      ],
+      "offset": 520,
+      "length": 32
+    },
+    "fc2_w": {
+      "shape": [
+        32,
+        32
+      ],
+      "offset": 552,
+      "length": 1024
+    },
+    "fc2_b": {
+      "shape": [
+        32
+      ],
+      "offset": 1576,
+      "length": 32
+    },
+    "fc3_w": {
+      "shape": [
+        1,
+        32
+      ],
+      "offset": 1608,
+      "length": 32
+    },
+    "fc3_b": {
+      "shape": [
+        1
+      ],
+      "offset": 1640,
+      "length": 1
+    },
+    "V_r": {
+      "shape": [
+        1633,
+        24
+      ],
+      "offset": 1641,
+      "length": 39192
+    },
+    "post_std": {
+      "shape": [
+        24
+      ],
+      "offset": 40833,
+      "length": 24
+    },
+    "U_r": {
+      "shape": [
+        256,
+        24
+      ],
+      "offset": 40857,
+      "length": 6144
+    },
+    "S_r": {
+      "shape": [
+        24
+      ],
+      "offset": 47001,
+      "length": 24
+    }
+  }
+}

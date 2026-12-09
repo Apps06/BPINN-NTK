@@ -1,0 +1,447 @@
+/* BPINN-NTK Gravitational-Wave evaluation UI. Uses window.GWBPINN from pipeline.js. */
+{
+const G = window.GWBPINN, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const f2 = v => Number.isFinite(v) ? v.toFixed(2) : '—', f3 = v => Number.isFinite(v) ? v.toFixed(3) : '—';
+const pct = v => Number.isFinite(v) ? (v * 100).toFixed(1) + '%' : '—';
+
+const st = {
+  fam: 'imr',
+  samples: [],
+  log: null,
+  sel: new Set(),
+  runner: null,
+  res: null,
+  alpha: 1.0,
+  hl: null,
+  activeEv: 0,
+  filter: 'all',
+  shown: 0,
+  busy: false,
+};
+
+/* ---------- 5-step progress rail ---------- */
+function rail(k, ok) {
+  const order = ['upload', 'unpack', 'prep', 'infer', 'eval'], i = order.indexOf(k);
+  $$('#rail li').forEach((li, j) => {
+    li.classList.toggle('ok', j < i || (j === i && ok));
+    li.classList.toggle('on', j === i && !ok);
+  });
+}
+const status = (t, err) => { const s = $('#status'); s.textContent = t; s.classList.toggle('err', !!err); };
+const prog = v => { $('#prog').classList.toggle('on', v !== null); if (v !== null) $('#prog i').style.width = (v * 100).toFixed(1) + '%'; };
+
+/* ---------- method checklist ---------- */
+function renderModels() {
+  $$('[data-fam]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fam === st.fam));
+  const ms = G.MODELS.filter(m => m.fam === st.fam);
+  if (![...st.sel].some(id => ms.find(m => m.id === id))) {
+    st.sel = new Set(ms.filter(m => m.def).map(m => m.id));
+  }
+  $('#mlist').innerHTML = ms.map(m =>
+    `<label><input type="checkbox" value="${m.id}" ${st.sel.has(m.id) ? 'checked' : ''}><span>${esc(m.name)}${m.method === 'euclidean' ? ' <small style="text-align:left;display:inline">· control</small>' : ''}</span><small>${m.kb} KB · 95% cov ${pct(m.cov95)}</small></label>`
+  ).join('');
+  $$('#mlist input').forEach(i => i.addEventListener('change', () => {
+    i.checked ? st.sel.add(i.value) : st.sel.delete(i.value);
+    canRun();
+  }));
+  canRun();
+}
+$$('[data-fam]').forEach(b => b.addEventListener('click', () => {
+  st.fam = b.dataset.fam; st.sel = new Set(); renderModels();
+}));
+function canRun() {
+  $('#run').disabled = st.busy || !st.samples.length || !G.MODELS.some(m => m.fam === st.fam && st.sel.has(m.id));
+}
+
+/* ---------- gathering inputs ---------- */
+async function readFile(f, path) {
+  return { path: path || f.webkitRelativePath || f.name, data: new Uint8Array(await f.arrayBuffer()) };
+}
+async function walkEntry(entry, prefix, out) {
+  if (entry.isFile) {
+    const f = await new Promise((r, j) => entry.file(r, j));
+    out.push(await readFile(f, prefix + f.name));
+  } else if (entry.isDirectory) {
+    const rd = entry.createReader(); let batch;
+    do {
+      batch = await new Promise((r, j) => rd.readEntries(r, j));
+      for (const e of batch) await walkEntry(e, prefix + entry.name + '/', out);
+    } while (batch.length);
+  }
+}
+
+async function stage(inputs, autoFam) {
+  if (st.busy || !inputs.length) return;
+  st.busy = true; canRun(); rail('unpack'); status('Unpacking strain archive…'); prog(null);
+  try {
+    const { flat, log } = await G.unpackInputs(inputs, t => status(t));
+    const samples = await G.buildSamples(flat, log, t => status(t));
+    st.samples = samples; st.log = log;
+    if (autoFam) { st.fam = autoFam; st.sel = new Set(); renderModels(); }
+    renderStaged(); rail('prep');
+    status(samples.length ? samples.length + ' strain windows ready. Choose posterior methods and run.' : 'No readable strain files found.', !samples.length);
+  } catch (e) {
+    status('Could not read the upload: ' + e.message, true);
+    rail('upload');
+  }
+  st.busy = false; canRun();
+}
+
+function renderStaged() {
+  const s = st.samples, L = st.log;
+  const pos = s.filter(x => x.label === 1).length, neg = s.filter(x => x.label === 0).length;
+  $('#staged').classList.add('on');
+  $('#staged').innerHTML = `<div class="nums"><span><b>${s.length}</b>windows</span><span><b>${pos}</b>GW events</span><span><b>${neg}</b>controls / glitches</span><span><b>${s.length - pos - neg}</b>unlabelled</span></div>
+    <div>${L.archives.length ? 'From ' + L.archives.map(a => esc(a.split('/').pop())).join(', ') : 'Direct file upload'}${L.labelFiles.length ? ' · labels from ' + L.labelFiles.map(esc).join(', ') : ''}</div>
+    ${L.skipped.length ? `<details><summary>${L.skipped.length} file${L.skipped.length === 1 ? '' : 's'} skipped</summary><ul>${L.skipped.slice(0, 100).map(([p, r]) => `<li>${esc(p)} — ${esc(r)}</li>`).join('')}</ul></details>` : ''}`;
+}
+
+$('#pick').addEventListener('click', () => $('#fin').click());
+$('#drop').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'drop') { e.preventDefault(); $('#fin').click(); } });
+$('#pickdir').addEventListener('click', () => $('#din').click());
+$('#fin').addEventListener('change', async e => { const fs = [...e.target.files]; rail('upload'); await stage(await Promise.all(fs.map(f => readFile(f)))); e.target.value = ''; });
+$('#din').addEventListener('change', async e => { const fs = [...e.target.files]; rail('upload'); await stage(await Promise.all(fs.map(f => readFile(f)))); e.target.value = ''; });
+
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); if (t === 'dragleave' && drop.contains(e.relatedTarget)) return; drop.classList.remove('over'); }));
+drop.addEventListener('drop', async e => {
+  rail('upload'); status('Reading dropped files…');
+  const out = [], items = [...(e.dataTransfer.items || [])];
+  const entries = items.map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  try {
+    if (entries.length) for (const en of entries) await walkEntry(en, '', out);
+    else for (const f of e.dataTransfer.files) out.push(await readFile(f));
+    await stage(out);
+  } catch (err) { status('Could not read dropped files: ' + err.message, true); }
+});
+
+$$('[data-sample]').forEach(b => b.addEventListener('click', async () => {
+  rail('upload'); status('Loading bundled LIGO / Kerr archive…');
+  try {
+    const fam = b.dataset.famHint || null;
+    await stage([{ path: b.dataset.sample.split('/').pop(), data: await G.fetchSample(b.dataset.sample) }], fam);
+  } catch (e) { status('Sample could not be loaded: ' + e.message, true); }
+}));
+
+/* ---------- inference runner ---------- */
+$('#cancel').addEventListener('click', () => {
+  if (st.runner) st.runner.cancel();
+  st.runner = null; st.busy = false; $('#cancel').hidden = true; prog(null); status('Cancelled.'); rail('prep'); canRun();
+});
+
+async function runInference(scrollToResults = true) {
+  const ids = G.MODELS.filter(m => m.fam === st.fam && st.sel.has(m.id)).map(m => m.id);
+  const S = st.samples;
+  if (!ids.length || !S.length) return;
+  st.busy = true; canRun(); $('#cancel').hidden = false;
+  const t0 = performance.now();
+  try {
+    rail('infer');
+    status('Loading BPINN weights & Dual-SVD factors…'); prog(0.15);
+    await Promise.all(ids.map(id => G.fetchModel(id)));
+
+    const cfg = { whiten: $('#whiten').value };
+    const nDraws = parseInt($('#ndraws').value, 10) || 20;
+    const nWorkers = G.Runner.size();
+    status('Starting ' + nWorkers + ' Web Worker' + (nWorkers > 1 ? 's' : '') + '…');
+    st.runner = st.runner || new G.Runner();
+    await st.runner.ensure(nWorkers, ids);
+
+    let done = 0;
+    status('Running ' + ids.length + ' Laplace methods on ' + S.length + ' strain windows…'); prog(0);
+    await st.runner.run(
+      S.map(s => () => {
+        if (!s.prep || s.prepMode !== cfg.whiten) { s.prep = G.prepareStrain(s, cfg); s.prepMode = cfg.whiten; }
+        return s.prep;
+      }),
+      ids, st.alpha, nDraws,
+      (j, results) => {
+        S[j].out = results;
+        done++;
+        prog(done / S.length);
+        status(done + ' / ' + S.length + ' strain windows diagnosed');
+      }
+    );
+    if (!st.runner) return;
+
+    rail('eval');
+    st.res = { ids, alpha: st.alpha, nDraws, ms: performance.now() - t0, fam: st.fam };
+    if (!st.hl || !ids.includes(st.hl)) st.hl = ids[0];
+    // Pick highest-SNR GW event as default featured waveform
+    let bestIdx = 0, bestSnr = -1;
+    S.forEach((s, i) => {
+      const snr = s.out[st.hl].snr + (s.label === 1 ? 5 : 0);
+      if (snr > bestSnr) { bestSnr = snr; bestIdx = i; }
+    });
+    if (scrollToResults) st.activeEv = bestIdx;
+
+    // Generate sparkline thumbnails for currently highlighted method
+    S.forEach(s => {
+      const r = s.out[st.hl];
+      s.thumb = G.sparkThumb(s.prep.y, r.map, r.lo95, r.hi95, r.manifoldAlert);
+    });
+
+    rail('eval', true); prog(null);
+    status('Done in ' + (st.res.ms < 1000 ? Math.round(st.res.ms) + ' ms' : (st.res.ms / 1000).toFixed(2) + ' s') + '. Results below.');
+    renderResults();
+    if (scrollToResults) {
+      $('#results-live').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+  } catch (e) {
+    console.error(e);
+    status('Run failed: ' + e.message, true); prog(null); rail('prep');
+  }
+  st.busy = false; $('#cancel').hidden = true; canRun();
+}
+
+$('#run').addEventListener('click', () => runInference(true));
+
+/* ---------- live results drawer ---------- */
+const nameOf = id => (G.MODELS.find(m => m.id === id) || { name: id }).name;
+
+function renderResults() {
+  const R = st.res, S = st.samples;
+  if (!R || !S.length) return;
+  const M = {};
+  for (const id of R.ids) M[id] = G.summarizeMethod(S, id);
+  const hlM = M[st.hl] || M[R.ids[0]];
+  const ev = S[st.activeEv] || S[0];
+  const evOut = ev.out[st.hl];
+
+  $('#results-live').classList.add('on');
+  const famN = R.fam === 'imr' ? 'LIGO IMR Strain' : 'Kerr QNM Ringdown';
+  $('#r-sub').textContent = `${S.length} strain windows evaluated across ${R.ids.length} ${famN} posterior methods at posterior scale α = ${st.alpha.toFixed(2)} (τ = ${evOut.tau.toFixed(2)}). Click any event card below to inspect its waveform and remnant mass/spin posterior.`;
+
+  const eucId = R.ids.find(id => id.startsWith('euclidean'));
+  const eucPpc = eucId ? M[eucId].ppc : hlM.ppc;
+  $('#kpis').innerHTML = [
+    [S.length.toString(), 'strain windows diagnosed'],
+    [pct(hlM.cov95), `95% empirical coverage · ${esc(nameOf(st.hl))}`],
+    [f2(hlM.ppc) + '×', hlM.ppc > 2.2 ? 'PPC χ²/dof ALARM (off-manifold)' : 'oracle-free PDE PPC χ²/dof (on-manifold)'],
+    [eucId && st.hl !== eucId ? f2(eucPpc / Math.max(hlM.ppc, 0.01)) + '×' : (R.ms < 1000 ? Math.round(R.ms) + ' ms' : (R.ms / 1000).toFixed(2) + ' s'),
+      eucId && st.hl !== eucId ? 'lower PPC residual than Euclidean' : 'browser inference time'],
+  ].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('');
+
+  // Leaderboard table
+  const cols = [
+    ['95% Cov.', 'cov95', 'hi'],
+    ['PPC χ²/dof ↓', 'ppc', 'lo'],
+    ['Strain RMSE ↓', 'rmse', 'lo'],
+    ['Band width', 'width', 'none'],
+    ['τ(α)', 'tau', 'none'],
+    ['PPC alarms', 'alerts', 'lo'],
+  ];
+  const hasAuc = Number.isFinite(hlM.auc);
+  if (hasAuc) cols.unshift(['GW ROC-AUC', 'auc', 'hi']);
+  const bestOf = {};
+  cols.forEach(([, k, dir]) => {
+    if (dir === 'none') return;
+    const vs = R.ids.map(id => M[id][k]).filter(Number.isFinite);
+    if (vs.length) bestOf[k] = dir === 'lo' ? Math.min(...vs) : Math.max(...vs);
+  });
+  const fmt = (k, v) => !Number.isFinite(v) ? '—' : k === 'cov95' ? pct(v) : k === 'alerts' ? `${v} / ${S.length}` : k === 'ppc' ? f2(v) + '×' : f3(v);
+
+  $('#lbt').innerHTML = `<thead><tr><th>Posterior method</th>${cols.map(c => `<th>${c[0]}</th>`).join('')}<th>Status at α = ${st.alpha.toFixed(2)}</th></tr></thead>
+    <tbody>${R.ids.map(id => {
+      const m = M[id], alarm = m.ppc > 2.2 || (id.startsWith('euclidean') && m.tau > 1.0);
+      return `<tr class="${id === st.hl ? 'hl' : ''}"><td><button data-hl="${id}">${esc(nameOf(id))}</button></td>${cols.map(([, c]) => {
+        const v = m[c];
+        return `<td class="${Number.isFinite(v) && v === bestOf[c] && R.ids.length > 1 ? 'best' : ''}">${fmt(c, v)}</td>`;
+      }).join('')}<td><span class="tagl ${alarm ? '' : 'l1'}">${alarm ? 'Off-manifold (PPC alarm)' : 'On M_phys'}</span></td></tr>`;
+    }).join('')}</tbody>`;
+
+  $$('#lbt [data-hl]').forEach(b => b.addEventListener('click', () => {
+    st.hl = b.dataset.hl;
+    S.forEach(s => { const r = s.out[st.hl]; s.thumb = G.sparkThumb(s.prep.y, r.map, r.lo95, r.hi95, r.manifoldAlert); });
+    renderResults();
+  }));
+
+  $('#lbcap').textContent = `Featured waveform: ${ev.name} (${ev.detector}) · f_QNM ≈ ${evOut.fQnm.toFixed(0)} Hz, τ_QNM ≈ ${evOut.tauMs.toFixed(1)} ms → M_f = ${evOut.mf.toFixed(1)} ± ${evOut.mfErr.toFixed(1)} M☉, χ_f = ${evOut.chif.toFixed(2)} ± ${evOut.chifErr.toFixed(2)}. Drag the α slider above to watch Euclidean Laplace cross τ = 1.`;
+
+  $('#leg').innerHTML = R.ids.map((id, i) =>
+    `<button data-hl="${id}" aria-pressed="${id === st.hl}"><i style="border-top-style:${['solid', 'dashed', 'dotted', 'solid'][i % 4]}"></i>${esc(nameOf(id))}</button>`
+  ).join('');
+  $$('#leg [data-hl]').forEach(b => b.addEventListener('click', () => {
+    st.hl = b.dataset.hl;
+    S.forEach(s => { const r = s.out[st.hl]; s.thumb = G.sparkThumb(s.prep.y, r.map, r.lo95, r.hi95, r.manifoldAlert); });
+    renderResults();
+  }));
+
+  // 3 Live SVG Charts
+  $('#wfsub').textContent = `${ev.name} · ${nameOf(st.hl)} 95% credible band (whitened strain)`;
+  drawWaveformChart($('#fWF'), ev.prep.t, ev.prep.y, evOut);
+  drawPPCChart($('#fPPC'), R.ids, M, evOut.alphaStar);
+  drawRemnantChart($('#fRem'), S, st.hl, st.activeEv);
+
+  $('#notes').innerHTML = [
+    `Nonlinearity index τ(α) = κ√α = ${evOut.tau.toFixed(2)} (validity boundary α* = κ⁻² = ${evOut.alphaStar.toFixed(2)}).`,
+    'Dual-SVD LLA and Homotopy-MC remain tangent to or retracted onto the Kerr ringdown physics manifold M_phys; Euclidean weight-space Laplace evaluates the raw nonlinear Fourier-MLP off-manifold.',
+    'All inference ran locally in your browser Web Worker pool with zero bytes uploaded.'
+  ].map(t => `<li>${esc(t)}</li>`).join('');
+
+  st.shown = 0; renderCands(true);
+}
+
+function drawWaveformChart(el, t, y, out) {
+  const draw = () => {
+    const W = el.clientWidth || 340, H = el.clientHeight || 280, m = { l: 38, r: 10, t: 10, b: 30 }, w = W - m.l - m.r, h = H - m.t - m.b;
+    const N = y.length;
+    let ymax = 3.5;
+    for (let i = 0; i < N; i++) ymax = Math.max(ymax, Math.abs(y[i]), Math.abs(out.hi95[i]), Math.abs(out.lo95[i]));
+    ymax = Math.min(18, ymax * 1.12);
+    const X = i => m.l + (i / (N - 1)) * w;
+    const Y = v => m.t + (0.5 - Math.max(-ymax, Math.min(ymax, v)) / (2 * ymax)) * h;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Whitened strain and 95 percent posterior band">`;
+    [-1, 0, 1].forEach(k => {
+      const val = k * ymax * 0.75;
+      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(val)}" y2="${Y(val)}" stroke="#1e1e1d"/><text x="${m.l - 6}" y="${Y(val) + 4}" fill="#6d6d6a" font-size="10" text-anchor="end">${val.toFixed(1)}σ</text>`;
+    });
+    // 95% credible band polygon
+    let poly = '';
+    for (let i = 0; i < N; i++) poly += `${X(i).toFixed(1)},${Y(out.hi95[i]).toFixed(1)} `;
+    for (let i = N - 1; i >= 0; i--) poly += `${X(i).toFixed(1)},${Y(out.lo95[i]).toFixed(1)} `;
+    s += `<polygon points="${poly}" fill="${out.manifoldAlert ? 'rgba(248,113,113,0.22)' : 'rgba(255,255,255,0.16)'}"/>`;
+    // Observed whitened strain
+    const ptsY = Array.from(y, (v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+    s += `<polyline points="${ptsY}" fill="none" stroke="#5a5a57" stroke-width="1"/>`;
+    // MAP curve
+    const ptsM = Array.from(out.map, (v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+    s += `<polyline points="${ptsM}" fill="none" stroke="${out.manifoldAlert ? '#fca5a5' : '#fff'}" stroke-width="1.8"/>`;
+    s += `<text x="${m.l}" y="${H - 6}" fill="#6d6d6a" font-size="10">${(t[0] * 1000).toFixed(0)} ms</text><text x="${W - m.r}" y="${H - 6}" fill="#6d6d6a" font-size="10" text-anchor="end">+${(t[N - 1] * 1000).toFixed(0)} ms</text>`;
+    el.innerHTML = s + '</svg>';
+  };
+  if (el._ro) el._ro.disconnect(); el._ro = new ResizeObserver(draw); el._ro.observe(el); draw();
+}
+
+function drawPPCChart(el, ids, M, alphaStar) {
+  const draw = () => {
+    const W = el.clientWidth || 340, H = el.clientHeight || 280, m = { l: 40, r: 14, t: 16, b: 32 }, w = W - m.l - m.r, h = H - m.t - m.b;
+    const maxP = Math.max(3.5, ...ids.map(id => M[id].ppc * 1.15));
+    const bw = w / Math.max(1, ids.length), Y = v => m.t + h - (Math.min(maxP, v) / maxP) * h;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Oracle-free PDE residual PPC across posterior methods">`;
+    [0, 1, 2.2, Math.round(maxP)].forEach(t => {
+      if (t > maxP) return;
+      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${t === 2.2 ? '#6a4040' : '#1e1e1d'}" ${t === 2.2 ? 'stroke-dasharray="3 3"' : ''}/><text x="${m.l - 6}" y="${Y(t) + 4}" fill="${t === 2.2 ? '#fca5a5' : '#6d6d6a'}" font-size="10" text-anchor="end">${t.toFixed(1)}×</text>`;
+    });
+    ids.forEach((id, i) => {
+      const v = M[id].ppc, x = m.l + i * bw + bw * 0.2, barW = bw * 0.6, hl = id === st.hl;
+      const fill = v > 2.2 ? '#ef4444' : hl ? '#ffffff' : '#6a6a67';
+      s += `<rect x="${x.toFixed(1)}" y="${Y(v).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, m.t + h - Y(v)).toFixed(1)}" rx="3" fill="${fill}" opacity="${hl ? 1 : 0.72}"/>`;
+      s += `<text x="${(x + barW / 2).toFixed(1)}" y="${(Y(v) - 4).toFixed(1)}" fill="#e5e5e2" font-size="10" text-anchor="middle">${v.toFixed(2)}×</text>`;
+      const short = nameOf(id).replace(' Laplace', '').replace(' LLA', '');
+      s += `<text x="${(x + barW / 2).toFixed(1)}" y="${H - 12}" fill="${hl ? '#fff' : '#8d8d8a'}" font-size="10" text-anchor="middle">${esc(short)}</text>`;
+    });
+    s += `<text x="${W - m.r}" y="${m.t + 10}" fill="#8d8d8a" font-size="10" text-anchor="end">α* = ${alphaStar.toFixed(2)}</text>`;
+    el.innerHTML = s + '</svg>';
+  };
+  if (el._ro) el._ro.disconnect(); el._ro = new ResizeObserver(draw); el._ro.observe(el); draw();
+}
+
+function drawRemnantChart(el, S, hlId, activeIdx) {
+  const draw = () => {
+    const W = el.clientWidth || 340, H = el.clientHeight || 280, m = { l: 40, r: 14, t: 12, b: 32 }, w = W - m.l - m.r, h = H - m.t - m.b;
+    const X = mf => m.l + (Math.min(180, Math.max(20, mf)) - 20) / 160 * w;
+    const Y = chi => m.t + (1 - Math.min(1, Math.max(0.1, chi)) / 1.0) * h;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Inferred Kerr remnant mass and spin">`;
+    [40, 80, 120, 160].forEach(mv => { s += `<line x1="${X(mv)}" x2="${X(mv)}" y1="${m.t}" y2="${m.t + h}" stroke="#191918"/><text x="${X(mv)}" y="${H - 12}" fill="#6d6d6a" font-size="10" text-anchor="middle">${mv} M☉</text>`; });
+    [0.3, 0.6, 0.9].forEach(cv => { s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(cv)}" y2="${Y(cv)}" stroke="#191918"/><text x="${m.l - 6}" y="${Y(cv) + 4}" fill="#6d6d6a" font-size="10" text-anchor="end">${cv.toFixed(1)}</text>`; });
+    S.forEach((ev, idx) => {
+      const r = ev.out[hlId];
+      if (ev.label === 0) return;
+      const cx = X(r.mf), cy = Y(r.chif), rx = Math.max(4, (r.mfErr / 160) * w), ry = Math.max(4, r.chifErr * h);
+      const act = idx === activeIdx;
+      s += `<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${act ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.06)'}" stroke="${act ? '#fff' : '#6d6d6a'}" stroke-width="${act ? 1.6 : 1}"/>`;
+      s += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${act ? 3.5 : 2}" fill="${act ? '#fff' : '#8d8d8a'}"/>`;
+    });
+    s += `<text x="${W - m.r}" y="${H - 1}" fill="#6d6d6a" font-size="10" text-anchor="end">Remnant mass M_f vs spin χ_f</text>`;
+    el.innerHTML = s + '</svg>';
+  };
+  if (el._ro) el._ro.disconnect(); el._ro = new ResizeObserver(draw); el._ro.observe(el); draw();
+}
+
+/* ---------- ranked event cards ---------- */
+function filtered() {
+  let L = st.samples.map((s, idx) => ({ s, idx })).sort((a, b) => b.s.out[st.hl].gwScore - a.s.out[st.hl].gwScore);
+  if (st.filter === 'gw') L = L.filter(x => x.s.out[st.hl].gwScore >= 0.5);
+  if (st.filter === 'alarm') L = L.filter(x => x.s.out[st.hl].manifoldAlert);
+  if (st.filter === 'bg') L = L.filter(x => x.s.label === 0 || x.s.out[st.hl].gwScore < 0.5);
+  return L;
+}
+
+function renderCands(reset) {
+  const L = filtered(), step = 24;
+  if (reset) { st.shown = 0; $('#cands').innerHTML = ''; }
+  const part = L.slice(st.shown, st.shown + step);
+  $('#cands').insertAdjacentHTML('beforeend', part.map(({ s, idx }) => {
+    const r = s.out[st.hl];
+    const tag = s.label === 1 ? '<span class="tagl l1">GW</span>' : s.label === 0 ? '<span class="tagl">control</span>' : '<span class="tagl">unlabelled</span>';
+    const actCls = idx === st.activeEv ? 'active-ev' : '';
+    const alCls = r.manifoldAlert ? 'fp' : '';
+    return `<div class="cand ${alCls} ${actCls}" data-ev="${idx}" tabindex="0" role="button" aria-label="Inspect ${esc(s.name)}">
+      <img src="${s.thumb}" alt="${esc(s.name)} waveform" style="aspect-ratio:280/132">
+      <div class="meta">
+        <div class="nm" title="${esc(s.path)}">${esc(s.name)}</div>
+        <div class="pp"><span>${tag}${r.manifoldAlert ? ' · PPC!' : ''}</span><b>SNR ${r.snr.toFixed(1)}</b></div>
+        <div style="color:var(--dim);font-size:11px;display:flex;justify-content:space-between">
+          <span>PPC ${r.ppc.toFixed(2)}×</span><span>M_f ${r.mf.toFixed(0)} M☉</span>
+        </div>
+      </div>
+    </div>`;
+  }).join(''));
+  st.shown += part.length;
+  if (!L.length) $('#cands').innerHTML = '<p style="color:var(--mute)">No strain windows match this filter.</p>';
+  $('#more').hidden = st.shown >= L.length;
+  $$('#cands [data-ev]').forEach(el => {
+    const pick = () => { st.activeEv = +el.dataset.ev; renderResults(); };
+    el.onclick = pick;
+    el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+  });
+}
+
+$('#more').addEventListener('click', () => renderCands(false));
+$$('#cfil [data-f]').forEach(b => b.addEventListener('click', () => {
+  st.filter = b.dataset.f;
+  $$('#cfil [data-f]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  renderCands(true);
+}));
+
+/* Live Posterior Scale alpha slider — re-evaluates posterior draws in Web Worker */
+let alphaT;
+$('#alphaR').addEventListener('input', e => {
+  st.alpha = +e.target.value;
+  $('#alphaO').textContent = 'α = ' + st.alpha.toFixed(2);
+  clearTimeout(alphaT);
+  alphaT = setTimeout(() => { if (st.res && !st.busy) runInference(false); }, 140);
+});
+
+/* ---------- clipboard export ---------- */
+async function copy(btn, text) {
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+  catch (e) { btn.textContent = 'Copy blocked — see console'; console.log(text); }
+  setTimeout(() => btn.textContent = btn.dataset.t, 1800);
+}
+$('#cpcsv').dataset.t = $('#cpcsv').textContent;
+$('#cpjson').dataset.t = $('#cpjson').textContent;
+$('#cpcsv').addEventListener('click', e => {
+  if (!st.res) return;
+  const rows = [['name', 'detector', 'label', 'method', 'alpha', 'tau', 'snr', 'rmse', 'cov95', 'ppc_chi2', 'mf_solar', 'chif'].join(',')];
+  st.samples.forEach(s => {
+    for (const id of st.res.ids) {
+      const r = s.out[id];
+      rows.push([`"${s.name}"`, s.detector, s.label ?? '', id, st.alpha.toFixed(3), r.tau.toFixed(3), r.snr.toFixed(3), r.rmse.toFixed(4), r.cov95.toFixed(4), r.ppc.toFixed(4), r.mf.toFixed(2), r.chif.toFixed(3)].join(','));
+    }
+  });
+  copy(e.currentTarget, rows.join('\n'));
+});
+$('#cpjson').addEventListener('click', e => {
+  if (!st.res) return;
+  const out = { family: st.res.fam, alpha: st.alpha, n_windows: st.samples.length, methods: {} };
+  for (const id of st.res.ids) out.methods[id] = G.summarizeMethod(st.samples, id);
+  copy(e.currentTarget, JSON.stringify(out, null, 2));
+});
+
+renderModels();
+rail('upload');
+}
