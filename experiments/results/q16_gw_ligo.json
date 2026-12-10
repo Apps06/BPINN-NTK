@@ -1,0 +1,329 @@
+{
+  "description": "Q16 Applied Gravitational-Wave BPINN-NTK study on real LIGO/Virgo GWOSC strain and Kerr (2,2,0) ringdown waveforms.",
+  "models": {
+    "imr_base": {
+      "kappa": 1.3641227960379185,
+      "kappa_slope": 0.4931583969803579,
+      "alpha_star": 0.5373943139194216,
+      "null_share": 0.996696677324329,
+      "pr": 47.7576648075924,
+      "rank_1e8": 384,
+      "fit_rmse": 0.8220216243235852,
+      "map_res_rms": 0.029572978679098947,
+      "sigma_prior": 0.25,
+      "sigma_null": 0.25,
+      "alphas": [
+        0.0001,
+        0.001,
+        0.01,
+        0.1,
+        1.0
+      ],
+      "taus": [
+        0.014370286726163984,
+        0.04548708045544897,
+        0.1438071346276175,
+        0.4312170923227413,
+        0.8930186806273748
+      ]
+    },
+    "imr_insp": {
+      "kappa": 0.5206278703577237,
+      "kappa_slope": 0.49764302662346876,
+      "alpha_star": 3.689310209814038,
+      "null_share": 0.9752556412222786,
+      "pr": 38.16070070856004,
+      "rank_1e8": 384,
+      "fit_rmse": 0.8809232576078285,
+      "map_res_rms": 0.05475009321808858,
+      "sigma_prior": 0.25,
+      "sigma_null": 0.08333333333333333,
+      "alphas": [
+        0.0001,
+        0.001,
+        0.01,
+        0.1,
+        1.0
+      ],
+      "taus": [
+        0.005306093292401419,
+        0.016765750890564576,
+        0.05286074549644071,
+        0.16494843980653173,
+        0.48066644954040044
+      ],
+      "init_map_overlap": 0.8710087658098056
+    },
+    "qnm_base": {
+      "kappa": 1.540498052476687,
+      "kappa_slope": 0.4914913715927011,
+      "alpha_star": 0.42138366176838127,
+      "null_share": 0.994784955946287,
+      "pr": 29.193431140346075,
+      "rank_1e8": 382,
+      "fit_rmse": 0.9071547694799573,
+      "map_res_rms": 0.07827735425124237,
+      "sigma_prior": 0.25,
+      "sigma_null": 0.25,
+      "alphas": [
+        0.0001,
+        0.001,
+        0.01,
+        0.1,
+        1.0
+      ],
+      "taus": [
+        0.016487856747443408,
+        0.052063164930578394,
+        0.16277426482722793,
+        0.4902870079502245,
+        0.9909691050938785
+      ]
+    },
+    "qnm_insp": {
+      "kappa": 0.4999599530201925,
+      "kappa_slope": 0.5002833887052678,
+      "alpha_star": 4.00064082866565,
+      "null_share": 0.9775926782091777,
+      "pr": 37.569189544694815,
+      "rank_1e8": 384,
+      "fit_rmse": 0.8194351550625318,
+      "map_res_rms": 0.05298130334215719,
+      "sigma_prior": 0.25,
+      "sigma_null": 0.08333333333333333,
+      "alphas": [
+        0.0001,
+        0.001,
+        0.01,
+        0.1,
+        1.0
+      ],
+      "taus": [
+        0.004984372791279138,
+        0.0157769670751565,
+        0.05001093211183996,
+        0.15783670367315739,
+        0.45621679471894117
+      ],
+      "init_map_overlap": 0.8745035598672688
+    }
+  },
+  "summary": {
+    "ligo_imr": {
+      "dual_svd": {
+        "n_windows": 18,
+        "alpha": 1.0,
+        "kappa": 1.3641,
+        "alpha_star": 0.537394,
+        "tau": 1.3641,
+        "null_share": 0.9967,
+        "cov95": 0.9753,
+        "width95": 3.9591,
+        "ppc": 1.0286,
+        "rmse": 0.8251,
+        "auc": 0.8889
+      },
+      "homotopy": {
+        "n_windows": 18,
+        "alpha": 1.0,
+        "kappa": 1.3641,
+        "alpha_star": 0.537394,
+        "tau": 1.3641,
+        "null_share": 0.9967,
+        "cov95": 0.9755,
+        "width95": 3.9601,
+        "ppc": 1.0335,
+        "rmse": 0.8251,
+        "auc": 0.8889
+      },
+      "insp": {
+        "n_windows": 18,
+        "alpha": 1.0,
+        "kappa": 0.5206,
+        "alpha_star": 3.68931,
+        "tau": 0.5206,
+        "null_share": 0.9753,
+        "cov95": 0.997,
+        "width95": 6.1238,
+        "ppc": 5.0764,
+        "rmse": 0.8396,
+        "auc": 0.8765
+      },
+      "euclidean": {
+        "n_windows": 18,
+        "alpha": 1.0,
+        "kappa": 1.3641,
+        "alpha_star": 0.537394,
+        "tau": 1.3641,
+        "null_share": 0.9967,
+        "cov95": 1.0,
+        "width95": 9.9396,
+        "ppc": 19.3218,
+        "rmse": 0.8251,
+        "auc": 0.8889
+      }
+    },
+    "ligo_imr_linear": {
+      "dual_svd": {
+        "n_windows": 18,
+        "alpha": 0.001,
+        "kappa": 1.3641,
+        "alpha_star": 0.537394,
+        "tau": 0.0431,
+        "null_share": 0.9967,
+        "cov95": 0.9748,
+        "width95": 3.92,
+        "ppc": 0.9998,
+        "rmse": 0.8251,
+        "auc": 0.8889
+      },
+      "homotopy": {
+        "n_windows": 18,
+        "alpha": 0.001,
+        "kappa": 1.3641,
+        "alpha_star": 0.537394,
+        "tau": 0.0431,
+        "null_share": 0.9967,
+        "cov95": 0.9748,
+        "width95": 3.9201,
+        "ppc": 1.0,
+        "rmse": 0.8251,
+        "auc": 0.8889
+      },
+      "insp": {
+        "n_windows": 18,
+        "alpha": 0.001,
+        "kappa": 0.5206,
+        "alpha_star": 3.68931,
+        "tau": 0.0165,
+        "null_share": 0.9753,
+        "cov95": 0.9707,
+        "width95": 3.9231,
+        "ppc": 1.0042,
+        "rmse": 0.8396,
+        "auc": 0.8765
+      },
+      "euclidean": {
+        "n_windows": 18,
+        "alpha": 0.001,
+        "kappa": 1.3641,
+        "alpha_star": 0.537394,
+        "tau": 0.0431,
+        "null_share": 0.9967,
+        "cov95": 0.9755,
+        "width95": 3.9403,
+        "ppc": 1.0389,
+        "rmse": 0.8251,
+        "auc": 0.8889
+      }
+    },
+    "kerr_ringdown": {
+      "dual_svd": {
+        "n_windows": 24,
+        "alpha": 1.0,
+        "kappa": 1.5405,
+        "alpha_star": 0.421384,
+        "tau": 1.5405,
+        "null_share": 0.9948,
+        "cov95": 0.9432,
+        "width95": 3.9794,
+        "ppc": 1.0533,
+        "rmse": 1.0616,
+        "auc": 0.8125
+      },
+      "homotopy": {
+        "n_windows": 24,
+        "alpha": 1.0,
+        "kappa": 1.5405,
+        "alpha_star": 0.421384,
+        "tau": 1.5405,
+        "null_share": 0.9948,
+        "cov95": 0.9435,
+        "width95": 3.9833,
+        "ppc": 1.0547,
+        "rmse": 1.0616,
+        "auc": 0.8125
+      },
+      "insp": {
+        "n_windows": 24,
+        "alpha": 1.0,
+        "kappa": 0.5,
+        "alpha_star": 4.000641,
+        "tau": 0.5,
+        "null_share": 0.9776,
+        "cov95": 0.984,
+        "width95": 5.7152,
+        "ppc": 4.0698,
+        "rmse": 1.0684,
+        "auc": 0.7422
+      },
+      "euclidean": {
+        "n_windows": 24,
+        "alpha": 1.0,
+        "kappa": 1.5405,
+        "alpha_star": 0.421384,
+        "tau": 1.5405,
+        "null_share": 0.9948,
+        "cov95": 0.9974,
+        "width95": 9.2347,
+        "ppc": 17.2469,
+        "rmse": 1.0616,
+        "auc": 0.8125
+      }
+    },
+    "kerr_ringdown_linear": {
+      "dual_svd": {
+        "n_windows": 24,
+        "alpha": 0.001,
+        "kappa": 1.5405,
+        "alpha_star": 0.421384,
+        "tau": 0.0487,
+        "null_share": 0.9948,
+        "cov95": 0.9422,
+        "width95": 3.9201,
+        "ppc": 1.0002,
+        "rmse": 1.0616,
+        "auc": 0.8125
+      },
+      "homotopy": {
+        "n_windows": 24,
+        "alpha": 0.001,
+        "kappa": 1.5405,
+        "alpha_star": 0.421384,
+        "tau": 0.0487,
+        "null_share": 0.9948,
+        "cov95": 0.9422,
+        "width95": 3.9201,
+        "ppc": 1.0002,
+        "rmse": 1.0616,
+        "auc": 0.8125
+      },
+      "insp": {
+        "n_windows": 24,
+        "alpha": 0.001,
+        "kappa": 0.5,
+        "alpha_star": 4.000641,
+        "tau": 0.0158,
+        "null_share": 0.9776,
+        "cov95": 0.9367,
+        "width95": 3.9225,
+        "ppc": 1.0045,
+        "rmse": 1.0684,
+        "auc": 0.7422
+      },
+      "euclidean": {
+        "n_windows": 24,
+        "alpha": 0.001,
+        "kappa": 1.5405,
+        "alpha_star": 0.421384,
+        "tau": 0.0487,
+        "null_share": 0.9948,
+        "cov95": 0.9424,
+        "width95": 3.934,
+        "ppc": 1.0187,
+        "rmse": 1.0616,
+        "auc": 0.8125
+      }
+    }
+  }
+}

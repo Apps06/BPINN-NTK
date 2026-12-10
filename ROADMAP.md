@@ -195,11 +195,12 @@ failure, the null-space mechanism, and the covariance repair all survive five
 seeds, Adam vs L-BFGS, NTK parameterisation, Fourier features, and 2D Poisson.
 The tangent failure is *stronger* in 2D.
 
-**Cannot claim:** anything about gravitational waves; that the mechanism holds
-for nonlinear or high-dimensional PDEs; that the effective-dimension count is
-architecture-free (it is not); that this is calibrated better than existing
-methods; that the scaling exponent is exactly 2 (it is 1.86, and the width-based
-inference of 2.53 is inconsistent); that `α* = κ⁻²` holds per run (only 17% are
-within ±10%); or that the Q9 prior is a free fix. The INSP repair is partial: it
-costs 1.4–1.6× fit error, leaves the exact predictive ~93× wider than the
-first-order one, and has only been tested on linear Poisson in 1D and 2D.
+**Cannot claim:** that the core PDE/HMC study (`Q1–Q15`) by itself constitutes
+full LVK gravitational-wave parameter estimation (the separate applied showcase
+in `Q16` / `scripts/export_gw_frontend.py` / `frontend/` demonstrates the
+Dual-SVD / INSP / Homotopy-MC curved-manifold diagnostic on real GWOSC whitened
+strain and the Kerr `(2,2,0)` ringdown ODE, not full IMRPhenom/SEOBNR
+waveform inference); that the effective-dimension count is
+architecture-free (it is not); that the scaling exponent is exactly 2 (it is
+1.86, and the width-based inference of 2.53 is inconsistent); that `α* = κ⁻²`
+holds per run (only 17% are within ±10%); or that the Q9 prior is a free fix.

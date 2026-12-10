@@ -156,6 +156,34 @@ optimiser, prior scaling, architecture, or spatial dimension:
   vs Adam 1.93 ± 0.04. The raw fit-quality correlation is a prior-scale
   confound, not an independent driver.
 
-Nothing here is a gravitational-wave result, and nothing here should be
-described as one.
+## Applied Gravitational-Wave Observatory (`Q16` + `frontend/`)
+
+While the core theory and multi-chain HMC study (`Q1–Q15`) evaluates controlled
+PDE benchmarks (1D/2D Poisson, nonlinear & inverse Burgers, 508k-parameter 3D
+Navier–Stokes), this branch also includes an applied **Gravitational-Wave
+BPINN-NTK** pipeline and zero-build browser observatory (`frontend/`):
+
+```bash
+# Fetch real 4096 Hz LIGO/Virgo GWOSC open strain (GW150914, GW170104, GW170814 H1/L1/V1, GW190521)
+python scripts/fetch_ligo_gwosc.py
+
+# Train Base & INSP Fourier-MLP BPINNs (40-280 Hz), export browser bundles & q16_gw_ligo.json
+python scripts/export_gw_frontend.py
+
+# Sync verified benchmark tables into frontend/data/benchmarks.json
+python scripts/sync_frontend_benchmarks.py
+
+# Run automated Node.js frontend integration tests + full worklog audit
+node scripts/test_frontend.mjs
+python experiments/verify_worklog.py
+
+# Serve the observatory UI locally
+python -m http.server 8080 --directory frontend
+```
+
+See `frontend/README.md` for architecture, custom strain upload formats, and
+verification details. The applied GW showcase demonstrates the Dual-SVD / INSP /
+Homotopy-MC curved-manifold diagnostic on whitened catalog merger windows and
+Kerr `(2,2,0)` ringdown ODEs; it is a diagnostic physics-informed UQ showcase,
+not a replacement for full LVK IMRPhenom/SEOBNR Bayesian parameter estimation.
 

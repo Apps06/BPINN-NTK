@@ -662,6 +662,79 @@ chk("E020 Q14v2 M=1200 508k slope", r508v2["kappa_slope"], 0.500, 0.01)
 chk("E020 Q14v2 M=1200 508k Nystrom k=400 lla_sd/exact",
     r508v2["scalable_methods"]["nystrom_k400"]["lla_sd_ratio_vs_exact_lla"], 1.824, 0.02)
 
+# ---------------------------------------------------------------------------
+# E021 — Q16 Applied GW LIGO/Virgo BPINN & Frontend Asset/Benchmark Integrity
+# ---------------------------------------------------------------------------
+
+import base64
+import re
+from pathlib import Path
+
+q16 = json.load(open("experiments/results/q16_gw_ligo.json"))
+for fam in ("imr", "qnm"):
+    mb = q16["models"][f"{fam}_base"]
+    mi = q16["models"][f"{fam}_insp"]
+    assert mb["kappa"] > 1.0 and mb["alpha_star"] < 1.0, (fam, mb["kappa"], mb["alpha_star"])
+    assert 0.45 <= mb["kappa_slope"] <= 0.55, (fam, mb["kappa_slope"])
+    assert mb["null_share"] > 0.90, (fam, mb["null_share"])
+    assert mi["kappa"] < mb["kappa"] and mi["alpha_star"] > 2.0 * mb["alpha_star"], (fam, mi, mb)
+    checks.append((True, f"E021 Q16 {fam} base kappa>1, slope~0.5, null_share>90%", mb["null_share"], 0.95))
+    checks.append((True, f"E021 Q16 {fam} INSP reduces kappa & expands alpha* (>2x)", mi["alpha_star"] / mb["alpha_star"], 2.0))
+
+for suite in ("ligo_imr", "kerr_ringdown"):
+    s = q16["summary"][suite]
+    assert s["dual_svd"]["ppc"] < 2.2 and s["homotopy"]["ppc"] < 2.2, (suite, s)
+    assert s["euclidean"]["ppc"] > 10.0 * s["dual_svd"]["ppc"], (suite, s)
+    assert s["insp"]["ppc"] < s["euclidean"]["ppc"], (suite, s)
+    assert 0.88 <= s["dual_svd"]["cov95"] <= 0.99, (suite, s["dual_svd"]["cov95"])
+    checks.append((True, f"E021 Q16 {suite} Dual-SVD/Homotopy on M_phys vs Euclidean off-manifold", s["euclidean"]["ppc"] / s["dual_svd"]["ppc"], 10.0))
+    checks.append((True, f"E021 Q16 {suite} Dual-SVD calibrated 95% coverage", s["dual_svd"]["cov95"], 0.94))
+
+# Verify frontend/data/benchmarks.json matches experiments/results/*.json
+sys.path.insert(0, str(Path("scripts").resolve()))
+import sync_frontend_benchmarks as _sfb
+_bench_want = json.dumps(_sfb.build_benchmarks(), indent=2) + "\n"
+_bench_got = Path("frontend/data/benchmarks.json").read_text(encoding="utf-8")
+assert _bench_got == _bench_want, "frontend/data/benchmarks.json is out of sync with experiments/results/*.json"
+checks.append((True, "E021 Frontend benchmarks.json 100% synced with experiments/results/*.json", 1.0, 1.0))
+
+# Verify all 8 exported model bundles decode to exact byte lengths & INSP != base
+_model_ids = [
+    "dual_svd_imr", "homotopy_imr", "insp_imr", "euclidean_imr",
+    "dual_svd_qnm", "homotopy_qnm", "insp_qnm", "euclidean_qnm",
+]
+_raw_m = {}
+for _mid in _model_ids:
+    _g = json.loads(Path(f"frontend/models/{_mid}.json").read_text(encoding="utf-8"))
+    _b = base64.b64decode(Path(f"frontend/models/{_mid}.b64.txt").read_text(encoding="ascii"))
+    assert len(_b) == _g["n"] * 4, (_mid, len(_b), _g["n"] * 4)
+    _raw_m[_mid] = _b
+assert _raw_m["insp_imr"] != _raw_m["dual_svd_imr"] and _raw_m["insp_qnm"] != _raw_m["dual_svd_qnm"]
+checks.append((True, "E021 All 8 browser model bundles valid & INSP weights distinct", 8.0, 8.0))
+
+# Verify sample archives & gallery/research images exist
+for _asset in (
+    "frontend/samples/ligo_gwosc_events.zip.b64.txt",
+    "frontend/samples/kerr_ringdown_suite.tar.gz.b64.txt",
+    *[f"frontend/img/gw{i}.jpg" for i in range(1, 9)],
+    "frontend/img/fig1_validity_radius.png",
+    "frontend/img/fig4_ppc.png",
+    "frontend/img/fig7_q9_prior.png",
+    "frontend/img/fig9_hmc_reference.png",
+    "frontend/img/fig10_3d_navier_stokes_500k.png",
+    "frontend/img/fig11_homotopy_inverse_baselines.png",
+):
+    assert Path(_asset).exists() and Path(_asset).stat().st_size > 100, _asset
+checks.append((True, "E021 All 16 frontend sample & image assets present", 16.0, 16.0))
+
+# Verify frontend/index.html has no duplicate IDs and no stale paths/terms
+_html = Path("frontend/index.html").read_text(encoding="utf-8")
+_ids = re.findall(r'\bid="([^"]+)"', _html)
+assert len(_ids) == len(set(_ids)), f"Duplicate HTML IDs: {[x for x in _ids if _ids.count(x) > 1]}"
+for _bad in ("bpinn/laplace.py", "q1_q2_contraction.py", "q4_ppc_diagnostic.py", "Implicit Null-Space Prior"):
+    assert _bad not in _html, f"Stale string in index.html: {_bad}"
+checks.append((True, "E021 index.html unique IDs & zero stale paths/terms", float(len(_ids)), float(len(_ids))))
+
 bad = [c for c in checks if not c[0]]
 for ok, label, got, want in checks:
     print(("PASS " if ok else "FAIL ") + f"{label}: got {got:.6g}, want {want:.6g}")

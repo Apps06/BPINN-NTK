@@ -4,6 +4,7 @@ const G = window.GWBPINN, $ = s => document.querySelector(s), $$ = s => [...docu
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f2 = v => Number.isFinite(v) ? v.toFixed(2) : '—', f3 = v => Number.isFinite(v) ? v.toFixed(3) : '—';
 const pct = v => Number.isFinite(v) ? (v * 100).toFixed(1) + '%' : '—';
+const fmtAlpha = a => a < 0.01 ? a.toFixed(4) : a < 0.1 ? a.toFixed(3) : a.toFixed(2);
 
 const st = {
   fam: 'imr',
@@ -13,12 +14,20 @@ const st = {
   runner: null,
   res: null,
   alpha: 1.0,
+  pendingAlpha: null,
   hl: null,
   activeEv: 0,
   filter: 'all',
+  showDraws: true,
   shown: 0,
   busy: false,
 };
+
+/* ---------- file:// protocol guard ---------- */
+if (location.protocol === 'file:') {
+  const fw = $('#file-warn');
+  if (fw) fw.hidden = false;
+}
 
 /* ---------- 5-step progress rail ---------- */
 function rail(k, ok) {
@@ -38,9 +47,11 @@ function renderModels() {
   if (![...st.sel].some(id => ms.find(m => m.id === id))) {
     st.sel = new Set(ms.filter(m => m.def).map(m => m.id));
   }
-  $('#mlist').innerHTML = ms.map(m =>
-    `<label><input type="checkbox" value="${m.id}" ${st.sel.has(m.id) ? 'checked' : ''}><span>${esc(m.name)}${m.method === 'euclidean' ? ' <small style="text-align:left;display:inline">· control</small>' : ''}</span><small>${m.kb} KB · 95% cov ${pct(m.cov95)}</small></label>`
-  ).join('');
+  $('#mlist').innerHTML = ms.map(m => {
+    const covTxt = Number.isFinite(m.cov95) ? ` · 95% cov ${pct(m.cov95)}` : '';
+    const kapTxt = Number.isFinite(m.kappa) ? ` · κ=${m.kappa.toFixed(1)}` : '';
+    return `<label><input type="checkbox" value="${m.id}" ${st.sel.has(m.id) ? 'checked' : ''}><span>${esc(m.name)}${m.method === 'euclidean' ? ' <small style="text-align:left;display:inline">· control</small>' : ''}</span><small>${m.kb} KB${kapTxt}${covTxt}</small></label>`;
+  }).join('');
   $$('#mlist input').forEach(i => i.addEventListener('change', () => {
     i.checked ? st.sel.add(i.value) : st.sel.delete(i.value);
     canRun();
@@ -52,6 +63,23 @@ $$('[data-fam]').forEach(b => b.addEventListener('click', () => {
 }));
 function canRun() {
   $('#run').disabled = st.busy || !st.samples.length || !G.MODELS.some(m => m.fam === st.fam && st.sel.has(m.id));
+}
+
+/* Hydrate model metadata from tiny .json headers on load (no .b64 download yet) */
+async function hydrateModelMeta() {
+  if (location.protocol === 'file:') return;
+  await Promise.all(G.MODELS.map(async m => {
+    try {
+      const r = await fetch('models/' + m.id + '.json');
+      if (!r.ok) return;
+      const g = await r.json();
+      if (Number.isFinite(g.kb)) m.kb = Math.round(g.kb);
+      if (g.meta && Number.isFinite(g.meta.cov95)) m.cov95 = g.meta.cov95;
+      if (Number.isFinite(g.kappa)) m.kappa = g.kappa;
+      if (Number.isFinite(g.alpha_star)) m.alphaStar = g.alpha_star;
+    } catch (_) {}
+  }));
+  renderModels();
 }
 
 /* ---------- gathering inputs ---------- */
@@ -128,7 +156,7 @@ $$('[data-sample]').forEach(b => b.addEventListener('click', async () => {
 /* ---------- inference runner ---------- */
 $('#cancel').addEventListener('click', () => {
   if (st.runner) st.runner.cancel();
-  st.runner = null; st.busy = false; $('#cancel').hidden = true; prog(null); status('Cancelled.'); rail('prep'); canRun();
+  st.runner = null; st.busy = false; st.pendingAlpha = null; $('#cancel').hidden = true; prog(null); status('Cancelled.'); rail('prep'); canRun();
 });
 
 async function runInference(scrollToResults = true) {
@@ -141,8 +169,11 @@ async function runInference(scrollToResults = true) {
     rail('infer');
     status('Loading BPINN weights & Dual-SVD factors…'); prog(0.15);
     await Promise.all(ids.map(id => G.fetchModel(id)));
+    renderModels();
 
-    const cfg = { whiten: $('#whiten').value };
+    const alignEl = $('#alignPeak');
+    const cfg = { whiten: $('#whiten').value, alignPeak: alignEl ? alignEl.checked : false };
+    const prepKey = cfg.whiten + ':' + (cfg.alignPeak ? '1' : '0');
     const nDraws = parseInt($('#ndraws').value, 10) || 20;
     const nWorkers = G.Runner.size();
     status('Starting ' + nWorkers + ' Web Worker' + (nWorkers > 1 ? 's' : '') + '…');
@@ -153,7 +184,7 @@ async function runInference(scrollToResults = true) {
     status('Running ' + ids.length + ' Laplace methods on ' + S.length + ' strain windows…'); prog(0);
     await st.runner.run(
       S.map(s => () => {
-        if (!s.prep || s.prepMode !== cfg.whiten) { s.prep = G.prepareStrain(s, cfg); s.prepMode = cfg.whiten; }
+        if (!s.prep || s.prepKey !== prepKey) { s.prep = G.prepareStrain(s, cfg); s.prepKey = prepKey; }
         return s.prep;
       }),
       ids, st.alpha, nDraws,
@@ -169,7 +200,6 @@ async function runInference(scrollToResults = true) {
     rail('eval');
     st.res = { ids, alpha: st.alpha, nDraws, ms: performance.now() - t0, fam: st.fam };
     if (!st.hl || !ids.includes(st.hl)) st.hl = ids[0];
-    // Pick highest-SNR GW event as default featured waveform
     let bestIdx = 0, bestSnr = -1;
     S.forEach((s, i) => {
       const snr = s.out[st.hl].snr + (s.label === 1 ? 5 : 0);
@@ -177,7 +207,6 @@ async function runInference(scrollToResults = true) {
     });
     if (scrollToResults) st.activeEv = bestIdx;
 
-    // Generate sparkline thumbnails for currently highlighted method
     S.forEach(s => {
       const r = s.out[st.hl];
       s.thumb = G.sparkThumb(s.prep.y, r.map, r.lo95, r.hi95, r.manifoldAlert);
@@ -194,6 +223,11 @@ async function runInference(scrollToResults = true) {
     status('Run failed: ' + e.message, true); prog(null); rail('prep');
   }
   st.busy = false; $('#cancel').hidden = true; canRun();
+  if (st.pendingAlpha !== null) {
+    st.alpha = st.pendingAlpha;
+    st.pendingAlpha = null;
+    runInference(false);
+  }
 }
 
 $('#run').addEventListener('click', () => runInference(true));
@@ -212,7 +246,13 @@ function renderResults() {
 
   $('#results-live').classList.add('on');
   const famN = R.fam === 'imr' ? 'LIGO IMR Strain' : 'Kerr QNM Ringdown';
-  $('#r-sub').textContent = `${S.length} strain windows evaluated across ${R.ids.length} ${famN} posterior methods at posterior scale α = ${st.alpha.toFixed(2)} (τ = ${evOut.tau.toFixed(2)}). Click any event card below to inspect its waveform and remnant mass/spin posterior.`;
+  $('#r-sub').textContent = `${S.length} strain windows evaluated across ${R.ids.length} ${famN} posterior methods at posterior scale α = ${fmtAlpha(st.alpha)} (τ = ${evOut.tau.toFixed(2)}, α* = ${fmtAlpha(evOut.alphaStar)}). Click any event card below to inspect its waveform and remnant mass/spin posterior.`;
+
+  const tauBadge = $('#alphaBadge');
+  if (tauBadge) {
+    tauBadge.textContent = `τ(α) = ${evOut.tau.toFixed(2)} · α* = ${fmtAlpha(evOut.alphaStar)}`;
+    tauBadge.style.color = evOut.tau > 1 ? '#fca5a5' : '#a7f3d0';
+  }
 
   const eucId = R.ids.find(id => id.startsWith('euclidean'));
   const eucPpc = eucId ? M[eucId].ppc : hlM.ppc;
@@ -224,7 +264,6 @@ function renderResults() {
       eucId && st.hl !== eucId ? 'lower PPC residual than Euclidean' : 'browser inference time'],
   ].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('');
 
-  // Leaderboard table
   const cols = [
     ['95% Cov.', 'cov95', 'hi'],
     ['PPC χ²/dof ↓', 'ppc', 'lo'],
@@ -243,9 +282,9 @@ function renderResults() {
   });
   const fmt = (k, v) => !Number.isFinite(v) ? '—' : k === 'cov95' ? pct(v) : k === 'alerts' ? `${v} / ${S.length}` : k === 'ppc' ? f2(v) + '×' : f3(v);
 
-  $('#lbt').innerHTML = `<thead><tr><th>Posterior method</th>${cols.map(c => `<th>${c[0]}</th>`).join('')}<th>Status at α = ${st.alpha.toFixed(2)}</th></tr></thead>
+  $('#lbt').innerHTML = `<thead><tr><th>Posterior method</th>${cols.map(c => `<th>${c[0]}</th>`).join('')}<th>Status at α = ${fmtAlpha(st.alpha)}</th></tr></thead>
     <tbody>${R.ids.map(id => {
-      const m = M[id], alarm = m.ppc > 2.2 || (id.startsWith('euclidean') && m.tau > 1.0);
+      const m = M[id], alarm = m.ppc > 2.2 || (id.startsWith('euclidean') && m.tau > 1.0 && m.ppc > 1.5);
       return `<tr class="${id === st.hl ? 'hl' : ''}"><td><button data-hl="${id}">${esc(nameOf(id))}</button></td>${cols.map(([, c]) => {
         const v = m[c];
         return `<td class="${Number.isFinite(v) && v === bestOf[c] && R.ids.length > 1 ? 'best' : ''}">${fmt(c, v)}</td>`;
@@ -258,26 +297,29 @@ function renderResults() {
     renderResults();
   }));
 
-  $('#lbcap').textContent = `Featured waveform: ${ev.name} (${ev.detector}) · f_QNM ≈ ${evOut.fQnm.toFixed(0)} Hz, τ_QNM ≈ ${evOut.tauMs.toFixed(1)} ms → M_f = ${evOut.mf.toFixed(1)} ± ${evOut.mfErr.toFixed(1)} M☉, χ_f = ${evOut.chif.toFixed(2)} ± ${evOut.chifErr.toFixed(2)}. Drag the α slider above to watch Euclidean Laplace cross τ = 1.`;
+  const trueTxt = ev.trueMf ? ` (catalog: M_f = ${ev.trueMf} M☉, χ_f = ${ev.trueChif})` : '';
+  $('#lbcap').textContent = `Featured waveform: ${ev.name} (${ev.detector}) · f_QNM ≈ ${evOut.fQnm.toFixed(0)} Hz, τ_QNM ≈ ${evOut.tauMs.toFixed(1)} ms → M_f = ${evOut.mf.toFixed(1)} ± ${evOut.mfErr.toFixed(1)} M☉, χ_f = ${evOut.chif.toFixed(2)} ± ${evOut.chifErr.toFixed(2)}${trueTxt}.`;
 
   $('#leg').innerHTML = R.ids.map((id, i) =>
     `<button data-hl="${id}" aria-pressed="${id === st.hl}"><i style="border-top-style:${['solid', 'dashed', 'dotted', 'solid'][i % 4]}"></i>${esc(nameOf(id))}</button>`
-  ).join('');
+  ).join('') + `<button id="toggleDraws" aria-pressed="${st.showDraws}" style="margin-left:auto"><i style="border-top-style:dotted"></i>Show posterior draws</button>`;
+
   $$('#leg [data-hl]').forEach(b => b.addEventListener('click', () => {
     st.hl = b.dataset.hl;
     S.forEach(s => { const r = s.out[st.hl]; s.thumb = G.sparkThumb(s.prep.y, r.map, r.lo95, r.hi95, r.manifoldAlert); });
     renderResults();
   }));
+  const td = $('#toggleDraws');
+  if (td) td.addEventListener('click', () => { st.showDraws = !st.showDraws; renderResults(); });
 
-  // 3 Live SVG Charts
-  $('#wfsub').textContent = `${ev.name} · ${nameOf(st.hl)} 95% credible band (whitened strain)`;
+  $('#wfsub').textContent = `${ev.name} · ${nameOf(st.hl)} 95% credible band${st.showDraws ? ' + 5 draws' : ''}`;
   drawWaveformChart($('#fWF'), ev.prep.t, ev.prep.y, evOut);
   drawPPCChart($('#fPPC'), R.ids, M, evOut.alphaStar);
   drawRemnantChart($('#fRem'), S, st.hl, st.activeEv);
 
   $('#notes').innerHTML = [
-    `Nonlinearity index τ(α) = κ√α = ${evOut.tau.toFixed(2)} (validity boundary α* = κ⁻² = ${evOut.alphaStar.toFixed(2)}).`,
-    'Dual-SVD LLA and Homotopy-MC remain tangent to or retracted onto the Kerr ringdown physics manifold M_phys; Euclidean weight-space Laplace evaluates the raw nonlinear Fourier-MLP off-manifold.',
+    `Nonlinearity index τ(α) = κ√α = ${evOut.tau.toFixed(2)} (κ = ${evOut.kappa.toFixed(2)}, validity boundary α* = κ⁻² = ${fmtAlpha(evOut.alphaStar)}, null-space variance share = ${(evOut.nullShare * 100).toFixed(1)}%).`,
+    'Dual-SVD LLA stays on the tangent space and Homotopy-MC retracts finite-step weight draws back onto M_phys; Euclidean Laplace pushes full-space (row + null(J_res)) Gaussian draws through the nonlinear Fourier-MLP; INSP uses the distinct Initialisation Null-Space Prior checkpoint.',
     'All inference ran locally in your browser Web Worker pool with zero bytes uploaded.'
   ].map(t => `<li>${esc(t)}</li>`).join('');
 
@@ -290,23 +332,28 @@ function drawWaveformChart(el, t, y, out) {
     const N = y.length;
     let ymax = 3.5;
     for (let i = 0; i < N; i++) ymax = Math.max(ymax, Math.abs(y[i]), Math.abs(out.hi95[i]), Math.abs(out.lo95[i]));
-    ymax = Math.min(18, ymax * 1.12);
+    ymax = Math.min(22, ymax * 1.12);
     const X = i => m.l + (i / (N - 1)) * w;
     const Y = v => m.t + (0.5 - Math.max(-ymax, Math.min(ymax, v)) / (2 * ymax)) * h;
-    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Whitened strain and 95 percent posterior band">`;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Whitened strain and 95 percent posterior band">`;
     [-1, 0, 1].forEach(k => {
       const val = k * ymax * 0.75;
       s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(val)}" y2="${Y(val)}" stroke="#1e1e1d"/><text x="${m.l - 6}" y="${Y(val) + 4}" fill="#6d6d6a" font-size="10" text-anchor="end">${val.toFixed(1)}σ</text>`;
     });
-    // 95% credible band polygon
     let poly = '';
     for (let i = 0; i < N; i++) poly += `${X(i).toFixed(1)},${Y(out.hi95[i]).toFixed(1)} `;
     for (let i = N - 1; i >= 0; i--) poly += `${X(i).toFixed(1)},${Y(out.lo95[i]).toFixed(1)} `;
-    s += `<polygon points="${poly}" fill="${out.manifoldAlert ? 'rgba(248,113,113,0.22)' : 'rgba(255,255,255,0.16)'}"/>`;
-    // Observed whitened strain
+    s += `<polygon points="${poly}" fill="${out.manifoldAlert ? 'rgba(248,113,113,0.20)' : 'rgba(255,255,255,0.14)'}"/>`;
     const ptsY = Array.from(y, (v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
     s += `<polyline points="${ptsY}" fill="none" stroke="#5a5a57" stroke-width="1"/>`;
-    // MAP curve
+    // Render individual posterior sample trajectories (out.draws)
+    if (st.showDraws && out.draws && out.draws.length) {
+      const dCol = out.manifoldAlert ? 'rgba(248,113,113,0.48)' : 'rgba(125,211,252,0.34)';
+      for (const tr of out.draws) {
+        const ptsD = Array.from(tr, (v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+        s += `<polyline points="${ptsD}" fill="none" stroke="${dCol}" stroke-width="0.9"/>`;
+      }
+    }
     const ptsM = Array.from(out.map, (v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
     s += `<polyline points="${ptsM}" fill="none" stroke="${out.manifoldAlert ? '#fca5a5' : '#fff'}" stroke-width="1.8"/>`;
     s += `<text x="${m.l}" y="${H - 6}" fill="#6d6d6a" font-size="10">${(t[0] * 1000).toFixed(0)} ms</text><text x="${W - m.r}" y="${H - 6}" fill="#6d6d6a" font-size="10" text-anchor="end">+${(t[N - 1] * 1000).toFixed(0)} ms</text>`;
@@ -317,23 +364,29 @@ function drawWaveformChart(el, t, y, out) {
 
 function drawPPCChart(el, ids, M, alphaStar) {
   const draw = () => {
-    const W = el.clientWidth || 340, H = el.clientHeight || 280, m = { l: 40, r: 14, t: 16, b: 32 }, w = W - m.l - m.r, h = H - m.t - m.b;
-    const maxP = Math.max(3.5, ...ids.map(id => M[id].ppc * 1.15));
-    const bw = w / Math.max(1, ids.length), Y = v => m.t + h - (Math.min(maxP, v) / maxP) * h;
+    const W = el.clientWidth || 340, H = el.clientHeight || 280, m = { l: 44, r: 14, t: 16, b: 32 }, w = W - m.l - m.r, h = H - m.t - m.b;
+    // Log-compressed scale if Euclidean PPC blows up (> 15x) so all bars remain legible
+    const rawMax = Math.max(3.5, ...ids.map(id => M[id].ppc * 1.15));
+    const useLog = rawMax > 15;
+    const mapY = v => useLog ? Math.log10(1 + Math.max(0, v)) / Math.log10(1 + rawMax) : Math.min(rawMax, v) / rawMax;
+    const Y = v => m.t + h - mapY(v) * h;
+    const bw = w / Math.max(1, ids.length);
     let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Oracle-free PDE residual PPC across posterior methods">`;
-    [0, 1, 2.2, Math.round(maxP)].forEach(t => {
-      if (t > maxP) return;
-      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${t === 2.2 ? '#6a4040' : '#1e1e1d'}" ${t === 2.2 ? 'stroke-dasharray="3 3"' : ''}/><text x="${m.l - 6}" y="${Y(t) + 4}" fill="${t === 2.2 ? '#fca5a5' : '#6d6d6a'}" font-size="10" text-anchor="end">${t.toFixed(1)}×</text>`;
+    const ticks = useLog ? [0, 1, 2.2, 10, Math.round(rawMax)] : [0, 1, 2.2, Math.round(rawMax)];
+    ticks.forEach(t => {
+      if (t > rawMax) return;
+      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${t === 2.2 ? '#6a4040' : '#1e1e1d'}" ${t === 2.2 ? 'stroke-dasharray="3 3"' : ''}/><text x="${m.l - 6}" y="${Y(t) + 4}" fill="${t === 2.2 ? '#fca5a5' : '#6d6d6a'}" font-size="10" text-anchor="end">${t >= 10 ? Math.round(t) : t.toFixed(1)}×</text>`;
     });
     ids.forEach((id, i) => {
       const v = M[id].ppc, x = m.l + i * bw + bw * 0.2, barW = bw * 0.6, hl = id === st.hl;
       const fill = v > 2.2 ? '#ef4444' : hl ? '#ffffff' : '#6a6a67';
-      s += `<rect x="${x.toFixed(1)}" y="${Y(v).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, m.t + h - Y(v)).toFixed(1)}" rx="3" fill="${fill}" opacity="${hl ? 1 : 0.72}"/>`;
-      s += `<text x="${(x + barW / 2).toFixed(1)}" y="${(Y(v) - 4).toFixed(1)}" fill="#e5e5e2" font-size="10" text-anchor="middle">${v.toFixed(2)}×</text>`;
+      const yTop = Y(v);
+      s += `<rect x="${x.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, m.t + h - yTop).toFixed(1)}" rx="3" fill="${fill}" opacity="${hl ? 1 : 0.72}"/>`;
+      s += `<text x="${(x + barW / 2).toFixed(1)}" y="${(yTop - 4).toFixed(1)}" fill="#e5e5e2" font-size="10" text-anchor="middle">${v >= 10 ? v.toFixed(1) : v.toFixed(2)}×</text>`;
       const short = nameOf(id).replace(' Laplace', '').replace(' LLA', '');
       s += `<text x="${(x + barW / 2).toFixed(1)}" y="${H - 12}" fill="${hl ? '#fff' : '#8d8d8a'}" font-size="10" text-anchor="middle">${esc(short)}</text>`;
     });
-    s += `<text x="${W - m.r}" y="${m.t + 10}" fill="#8d8d8a" font-size="10" text-anchor="end">α* = ${alphaStar.toFixed(2)}</text>`;
+    s += `<text x="${W - m.r}" y="${m.t + 10}" fill="#8d8d8a" font-size="10" text-anchor="end">${useLog ? 'log scale · ' : ''}α* = ${fmtAlpha(alphaStar)}</text>`;
     el.innerHTML = s + '</svg>';
   };
   if (el._ro) el._ro.disconnect(); el._ro = new ResizeObserver(draw); el._ro.observe(el); draw();
@@ -341,12 +394,13 @@ function drawPPCChart(el, ids, M, alphaStar) {
 
 function drawRemnantChart(el, S, hlId, activeIdx) {
   const draw = () => {
-    const W = el.clientWidth || 340, H = el.clientHeight || 280, m = { l: 40, r: 14, t: 12, b: 32 }, w = W - m.l - m.r, h = H - m.t - m.b;
+    const W = el.clientWidth || 340, H = el.clientHeight || 280, m = { l: 40, r: 14, t: 16, b: 32 }, w = W - m.l - m.r, h = H - m.t - m.b;
     const X = mf => m.l + (Math.min(180, Math.max(20, mf)) - 20) / 160 * w;
     const Y = chi => m.t + (1 - Math.min(1, Math.max(0.1, chi)) / 1.0) * h;
-    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Inferred Kerr remnant mass and spin">`;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Inferred Kerr remnant mass and spin vs catalog reference">`;
     [40, 80, 120, 160].forEach(mv => { s += `<line x1="${X(mv)}" x2="${X(mv)}" y1="${m.t}" y2="${m.t + h}" stroke="#191918"/><text x="${X(mv)}" y="${H - 12}" fill="#6d6d6a" font-size="10" text-anchor="middle">${mv} M☉</text>`; });
     [0.3, 0.6, 0.9].forEach(cv => { s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(cv)}" y2="${Y(cv)}" stroke="#191918"/><text x="${m.l - 6}" y="${Y(cv) + 4}" fill="#6d6d6a" font-size="10" text-anchor="end">${cv.toFixed(1)}</text>`; });
+    let hasCatalog = false;
     S.forEach((ev, idx) => {
       const r = ev.out[hlId];
       if (ev.label === 0) return;
@@ -354,7 +408,14 @@ function drawRemnantChart(el, S, hlId, activeIdx) {
       const act = idx === activeIdx;
       s += `<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${act ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.06)'}" stroke="${act ? '#fff' : '#6d6d6a'}" stroke-width="${act ? 1.6 : 1}"/>`;
       s += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${act ? 3.5 : 2}" fill="${act ? '#fff' : '#8d8d8a'}"/>`;
+      if (ev.trueMf && ev.trueChif) {
+        hasCatalog = true;
+        const tx = X(ev.trueMf), ty = Y(ev.trueChif), sz = act ? 5 : 3.5;
+        s += `<line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="${act ? '#7dd3fc' : 'rgba(125,211,252,0.35)'}" stroke-dasharray="2 2" stroke-width="1"/>`;
+        s += `<path d="M${(tx - sz).toFixed(1)},${ty.toFixed(1)}h${(2 * sz).toFixed(1)}M${tx.toFixed(1)},${(ty - sz).toFixed(1)}v${(2 * sz).toFixed(1)}" stroke="${act ? '#7dd3fc' : '#38bdf8'}" stroke-width="${act ? 1.8 : 1.1}"/>`;
+      }
     });
+    if (hasCatalog) s += `<text x="${W - m.r}" y="${m.t + 8}" fill="#7dd3fc" font-size="10" text-anchor="end">+ LVK / true reference</text>`;
     s += `<text x="${W - m.r}" y="${H - 1}" fill="#6d6d6a" font-size="10" text-anchor="end">Remnant mass M_f vs spin χ_f</text>`;
     el.innerHTML = s + '</svg>';
   };
@@ -407,41 +468,63 @@ $$('#cfil [data-f]').forEach(b => b.addEventListener('click', () => {
   renderCands(true);
 }));
 
-/* Live Posterior Scale alpha slider — re-evaluates posterior draws in Web Worker */
+/* Live Logarithmic Posterior Scale alpha slider (10^-3 .. 10^1) with pendingAlpha queue */
 let alphaT;
 $('#alphaR').addEventListener('input', e => {
-  st.alpha = +e.target.value;
-  $('#alphaO').textContent = 'α = ' + st.alpha.toFixed(2);
+  const nextAlpha = Math.pow(10, +e.target.value);
+  $('#alphaO').textContent = 'α = ' + fmtAlpha(nextAlpha);
   clearTimeout(alphaT);
-  alphaT = setTimeout(() => { if (st.res && !st.busy) runInference(false); }, 140);
+  alphaT = setTimeout(() => {
+    if (!st.res) { st.alpha = nextAlpha; return; }
+    if (st.busy) { st.pendingAlpha = nextAlpha; }
+    else { st.alpha = nextAlpha; runInference(false); }
+  }, 120);
 });
 
-/* ---------- clipboard export ---------- */
+/* ---------- clipboard & file export ---------- */
+function buildCSV() {
+  const rows = [['name', 'detector', 'label', 'method', 'alpha', 'tau', 'snr', 'rmse', 'cov95', 'ppc_chi2', 'mf_solar', 'mf_err', 'chif', 'chif_err', 'true_mf', 'true_chif'].join(',')];
+  st.samples.forEach(s => {
+    for (const id of st.res.ids) {
+      const r = s.out[id];
+      rows.push([
+        `"${s.name}"`, s.detector, s.label ?? '', id, fmtAlpha(st.alpha), r.tau.toFixed(3),
+        r.snr.toFixed(3), r.rmse.toFixed(4), r.cov95.toFixed(4), r.ppc.toFixed(4),
+        r.mf.toFixed(2), r.mfErr.toFixed(2), r.chif.toFixed(3), r.chifErr.toFixed(3),
+        s.trueMf ?? '', s.trueChif ?? ''
+      ].join(','));
+    }
+  });
+  return rows.join('\n');
+}
+function buildJSON() {
+  const out = { family: st.res.fam, alpha: st.alpha, n_windows: st.samples.length, methods: {} };
+  for (const id of st.res.ids) out.methods[id] = G.summarizeMethod(st.samples, id);
+  return JSON.stringify(out, null, 2);
+}
+function downloadBlob(name, text, mime) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 async function copy(btn, text) {
   try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
   catch (e) { btn.textContent = 'Copy blocked — see console'; console.log(text); }
   setTimeout(() => btn.textContent = btn.dataset.t, 1800);
 }
-$('#cpcsv').dataset.t = $('#cpcsv').textContent;
-$('#cpjson').dataset.t = $('#cpjson').textContent;
-$('#cpcsv').addEventListener('click', e => {
-  if (!st.res) return;
-  const rows = [['name', 'detector', 'label', 'method', 'alpha', 'tau', 'snr', 'rmse', 'cov95', 'ppc_chi2', 'mf_solar', 'chif'].join(',')];
-  st.samples.forEach(s => {
-    for (const id of st.res.ids) {
-      const r = s.out[id];
-      rows.push([`"${s.name}"`, s.detector, s.label ?? '', id, st.alpha.toFixed(3), r.tau.toFixed(3), r.snr.toFixed(3), r.rmse.toFixed(4), r.cov95.toFixed(4), r.ppc.toFixed(4), r.mf.toFixed(2), r.chif.toFixed(3)].join(','));
-    }
-  });
-  copy(e.currentTarget, rows.join('\n'));
-});
-$('#cpjson').addEventListener('click', e => {
-  if (!st.res) return;
-  const out = { family: st.res.fam, alpha: st.alpha, n_windows: st.samples.length, methods: {} };
-  for (const id of st.res.ids) out.methods[id] = G.summarizeMethod(st.samples, id);
-  copy(e.currentTarget, JSON.stringify(out, null, 2));
+['#cpcsv', '#cpjson'].forEach(sel => { const b = $(sel); if (b) b.dataset.t = b.textContent; });
+$('#cpcsv').addEventListener('click', e => { if (st.res) copy(e.currentTarget, buildCSV()); });
+$('#cpjson').addEventListener('click', e => { if (st.res) copy(e.currentTarget, buildJSON()); });
+if ($('#dlcsv')) $('#dlcsv').addEventListener('click', () => { if (st.res) downloadBlob(`bpinn_gw_${st.res.fam}_diagnostics.csv`, buildCSV(), 'text/csv'); });
+if ($('#dljson')) $('#dljson').addEventListener('click', () => { if (st.res) downloadBlob(`bpinn_gw_${st.res.fam}_summary.json`, buildJSON(), 'application/json'); });
+if ($('#dlsvg')) $('#dlsvg').addEventListener('click', () => {
+  const svg = $('#fWF svg');
+  if (svg) downloadBlob(`bpinn_gw_waveform.svg`, svg.outerHTML, 'image/svg+xml');
 });
 
 renderModels();
+hydrateModelMeta();
 rail('upload');
 }

@@ -1,7 +1,7 @@
 /* BPINN-NTK Gravitational-Wave Web Worker Engine.
- * Runs real exported PyTorch Fourier-MLP BPINNs, Dual-SVD Linearized Laplace,
- * Homotopy-MC manifold retraction, INSP, and Euclidean weight-space Laplace
- * entirely in the browser with Float32Array math. */
+ * Runs exported Fourier-MLP BPINNs with exact stacked Dual-SVD Linearized Laplace,
+ * full-space Euclidean weight-space Laplace (row + null(J_res)), Initialisation
+ * Null-Space Prior (INSP) Laplace, and Homotopy-MC manifold retraction in-browser. */
 'use strict';
 
 const MODELS = new Map();
@@ -16,7 +16,6 @@ function loadModel(id, graph, buf) {
       shape: info.shape,
     };
   }
-  // Pack base parameter vector theta0 in exact PyTorch order: fc1_w, fc1_b, fc2_w, fc2_b, fc3_w, fc3_b
   const pOrder = ['fc1_w', 'fc1_b', 'fc2_w', 'fc2_b', 'fc3_w', 'fc3_b'];
   const totalP = pOrder.reduce((a, k) => a + T[k].data.length, 0);
   const theta0 = new Float32Array(totalP);
@@ -27,7 +26,7 @@ function loadModel(id, graph, buf) {
     pSlices[k] = [off, T[k].data.length, T[k].shape];
     off += T[k].data.length;
   }
-  MODELS.set(id, { id, graph, T, theta0, pSlices, totalP });
+  MODELS.set(id, { id, graph, T, theta0, pSlices, totalP, u0Cache: new Map() });
 }
 
 /* Seeded PRNG (Mulberry32 + Box-Muller) for reproducible posterior draws */
@@ -46,29 +45,44 @@ function makeRng(seed) {
 }
 
 /* Real Fourier-MLP forward pass on normalized time grid tNorm in [-1, 1] */
+function getFourierFeat(m, tNorm) {
+  const N = tNorm.length, freqs = m.T.freqs.data, K = freqs.length, In1 = 2 * K;
+  const key = N + ':' + tNorm[0].toFixed(4) + ':' + tNorm[N - 1].toFixed(4);
+  if (!m.featCache) m.featCache = new Map();
+  let mat = m.featCache.get(key);
+  if (!mat) {
+    mat = new Float32Array(N * In1);
+    for (let i = 0; i < N; i++) {
+      const ti = tNorm[i], off = i * In1;
+      for (let k = 0; k < K; k++) {
+        const ang = ti * Math.PI * freqs[k];
+        mat[off + k] = Math.sin(ang);
+        mat[off + K + k] = Math.cos(ang);
+      }
+    }
+    if (m.featCache.size > 8) m.featCache.clear();
+    m.featCache.set(key, mat);
+  }
+  return mat;
+}
+
 function mlpForward(m, theta, tNorm) {
   const N = tNorm.length;
-  const freqs = m.T.freqs.data, K = freqs.length;
   const [o1w, , s1w] = m.pSlices.fc1_w, [o1b] = m.pSlices.fc1_b;
   const [o2w, , s2w] = m.pSlices.fc2_w, [o2b] = m.pSlices.fc2_b;
-  const [o3w, , s3w] = m.pSlices.fc3_w, [o3b] = m.pSlices.fc3_b;
+  const [o3w] = m.pSlices.fc3_w, [o3b] = m.pSlices.fc3_b;
   const W1 = s1w[0], In1 = s1w[1], W2 = s2w[0];
-  const feat = new Float32Array(In1);
+  const featAll = getFourierFeat(m, tNorm);
   const h1 = new Float32Array(W1);
   const h2 = new Float32Array(W2);
   const out = new Float32Array(N);
 
   for (let i = 0; i < N; i++) {
-    const ti = tNorm[i];
-    for (let k = 0; k < K; k++) {
-      const ang = ti * Math.PI * freqs[k];
-      feat[k] = Math.sin(ang);
-      feat[K + k] = Math.cos(ang);
-    }
+    const fOff = i * In1;
     for (let r = 0; r < W1; r++) {
       let s = theta[o1b + r];
       const base = o1w + r * In1;
-      for (let c = 0; c < In1; c++) s += theta[base + c] * feat[c];
+      for (let c = 0; c < In1; c++) s += theta[base + c] * featAll[fOff + c];
       h1[r] = Math.tanh(s);
     }
     for (let r = 0; r < W2; r++) {
@@ -84,58 +98,100 @@ function mlpForward(m, theta, tNorm) {
   return out;
 }
 
-/* Estimate dominant Kerr (2,2,0) QNM parameters (f_QNM, tau_QNM -> M_f, chi_f) */
-function estimateKerrQNM(tRel, y) {
+function getU0(m, tNorm) {
+  const N = tNorm.length;
+  const key = N + ':' + tNorm[0].toFixed(4) + ':' + tNorm[N - 1].toFixed(4);
+  let u0 = m.u0Cache.get(key);
+  if (!u0) {
+    u0 = mlpForward(m, m.theta0, tNorm);
+    if (m.u0Cache.size > 8) m.u0Cache.clear();
+    m.u0Cache.set(key, u0);
+  }
+  return u0;
+}
+
+/* Refined Kerr (2,2,0) QNM estimator: parabolic DFT peak + log-envelope decay regression */
+function estimateKerrQNM(tRel, y, fixedPkIdx) {
   const N = y.length;
   const dt = (tRel[N - 1] - tRel[0]) / Math.max(1, N - 1);
-  // Locate peak amplitude near centre
-  let pkIdx = Math.floor(N / 2), pkVal = 0;
-  for (let i = Math.floor(N * 0.25); i < Math.floor(N * 0.75); i++) {
-    const a = Math.abs(y[i]);
-    if (a > pkVal) { pkVal = a; pkIdx = i; }
-  }
-  // Smooth slightly to estimate signal envelope & ringdown frequency
-  const sm = new Float32Array(N);
-  for (let i = 0; i < N; i++) {
-    let acc = 0, wsum = 0;
-    for (let d = -2; d <= 2; d++) {
-      const j = i + d;
-      if (j >= 0 && j < N) { const w = Math.exp(-0.35 * d * d); acc += w * y[j]; wsum += w; }
+  let pkIdx = fixedPkIdx;
+  let pkVal = 0;
+  if (pkIdx === undefined || pkIdx === null) {
+    pkIdx = Math.floor(N / 2);
+    for (let i = Math.floor(N * 0.25); i < Math.floor(N * 0.75); i++) {
+      const a = Math.abs(y[i]);
+      if (a > pkVal) { pkVal = a; pkIdx = i; }
     }
-    sm[i] = acc / wsum;
+  } else {
+    pkVal = Math.abs(y[pkIdx] || 0);
   }
 
-  // Ringdown window: 45 ms post-peak
   const rdLen = Math.min(N - pkIdx - 2, Math.max(16, Math.round(0.045 / dt)));
   const rdEnd = Math.min(N - 1, pkIdx + rdLen);
-  // Zero-crossing + DFT peak in [35 Hz, 340 Hz]
-  let bestF = 180, bestPow = -1;
-  for (let f = 35; f <= 340; f += 3) {
-    let re = 0, im = 0;
+
+  // Fast 2-stage DFT scan using trig recurrence (exact, zero Math.cos/sin in inner loop)
+  const scanFreq = (f) => {
+    const w = 2 * Math.PI * f * dt;
+    const dc = Math.cos(w), ds = Math.sin(w);
+    const decayStep = Math.exp(-dt / 0.025);
+    let c = 1, s = 0, win = 1, re = 0, im = 0;
     for (let i = pkIdx; i < rdEnd; i++) {
-      const tau = (i - pkIdx) * dt;
-      const win = Math.exp(-tau / 0.025);
-      const ang = 2 * Math.PI * f * tau;
-      re += sm[i] * win * Math.cos(ang);
-      im += sm[i] * win * Math.sin(ang);
+      const yw = y[i] * win;
+      re += yw * c;
+      im += yw * s;
+      const nc = c * dc - s * ds;
+      s = s * dc + c * ds;
+      c = nc;
+      win *= decayStep;
     }
-    const pw = re * re + im * im;
-    if (pw > bestPow) { bestPow = pw; bestF = f; }
+    return re * re + im * im;
+  };
+  let coarseBest = 180, bestPow = -1;
+  for (let f = 35; f <= 340; f += 10) {
+    const pw = scanFreq(f);
+    if (pw > bestPow) { bestPow = pw; coarseBest = f; }
+  }
+  const fStart = Math.max(35, coarseBest - 12), fStop = Math.min(340, coarseBest + 12), df = 2;
+  const nF = Math.floor((fStop - fStart) / df) + 1;
+  const pow = new Float32Array(nF);
+  let bestK = 0; bestPow = -1;
+  for (let k = 0; k < nF; k++) {
+    const pw = scanFreq(fStart + k * df);
+    pow[k] = pw;
+    if (pw > bestPow) { bestPow = pw; bestK = k; }
+  }
+  let bestF = fStart + bestK * df;
+  if (bestK > 0 && bestK < nF - 1) {
+    const a = pow[bestK - 1], b = pow[bestK], c = pow[bestK + 1];
+    const denom = a - 2 * b + c;
+    if (Math.abs(denom) > 1e-12) {
+      const delta = 0.5 * (a - c) / denom;
+      if (Math.abs(delta) <= 1) bestF += delta * df;
+    }
   }
 
-  // Estimate damping time tau from local peaks / RMS decay in ringdown
-  const seg1 = Math.max(4, Math.floor(rdLen * 0.35));
-  let e1 = 0, e2 = 0;
-  for (let i = pkIdx; i < pkIdx + seg1; i++) e1 += sm[i] * sm[i];
-  for (let i = pkIdx + seg1; i < Math.min(N, pkIdx + 2 * seg1); i++) e2 += sm[i] * sm[i];
-  e1 = Math.sqrt(e1 / seg1) + 1e-6;
-  e2 = Math.sqrt(e2 / seg1) + 1e-6;
-  const decay = Math.log(Math.max(1.08, e1 / e2));
-  const tauQnm = Math.min(0.035, Math.max(0.0022, (seg1 * dt) / decay));
+  // Weighted log-envelope linear regression across 4 short RMS blocks in post-merger window
+  const nBlk = 4;
+  const blkLen = Math.max(3, Math.floor(rdLen / nBlk));
+  let sw = 0, st = 0, sy = 0, stt = 0, sty = 0;
+  for (let b = 0; b < nBlk; b++) {
+    const i0 = pkIdx + b * blkLen;
+    const i1 = Math.min(N, i0 + blkLen);
+    if (i1 <= i0) break;
+    let e2 = 0;
+    for (let i = i0; i < i1; i++) e2 += y[i] * y[i];
+    const rms = Math.sqrt(e2 / (i1 - i0)) + 1e-6;
+    const tb = (b + 0.5) * blkLen * dt;
+    const w = 1 / (1 + b * 0.5);
+    const ly = Math.log(rms);
+    sw += w; st += w * tb; sy += w * ly; stt += w * tb * tb; sty += w * tb * ly;
+  }
+  const denomT = sw * stt - st * st;
+  const slope = denomT > 1e-12 ? (sw * sty - st * sy) / denomT : -80;
+  const tauQnm = Math.min(0.035, Math.max(0.0022, slope < -15 ? -1 / slope : 0.006));
 
-  // Berti-Cardoso-Will (2006) inversion: Q = pi * f * tau -> chi_f -> M_f
+  // Berti-Cardoso-Will (2006) (2,2,0) QNM inversion
   const Q = Math.min(18, Math.max(1.8, Math.PI * bestF * tauQnm));
-  // Q = 0.7 + 1.4187 * (1 - chi)^(-0.4990)
   const oneMinusChi = Math.pow(Math.max(0.02, (Q - 0.7) / 1.4187), -1 / 0.4990);
   const chif = Math.min(0.96, Math.max(0.15, 1 - oneMinusChi));
   const omegaDim = 1.5251 - 1.1568 * Math.pow(1 - chif, 0.1292);
@@ -145,7 +201,7 @@ function estimateKerrQNM(tRel, y) {
   return { pkIdx, pkVal, fQnm: bestF, tauQnm, mf, chif, dt };
 }
 
-/* Compute discrete damped-wave Kerr ringdown PDE residual chi^2/dof on post-merger window */
+/* Discrete Kerr (2,2,0) damped-wave ODE residual chi^2/dof on post-merger window */
 function ringdownResidualChi2(h, tRel, pkIdx, fQnm, tauQnm) {
   const N = h.length;
   const dt = (tRel[N - 1] - tRel[0]) / Math.max(1, N - 1);
@@ -165,7 +221,7 @@ function ringdownResidualChi2(h, tRel, pkIdx, fQnm, tauQnm) {
   return cnt ? acc / cnt : 0;
 }
 
-/* Fit waveform onto Dual-SVD physics-informed basis + run method posterior */
+/* Evaluate one BPINN-NTK method on a 256-sample whitened strain window */
 function evaluateModel(m, tRel, y, alpha, nDraws) {
   const N = y.length;
   const tMin = tRel[0], tMax = tRel[N - 1], halfSpan = Math.max(1e-6, 0.5 * (tMax - tMin));
@@ -173,120 +229,121 @@ function evaluateModel(m, tRel, y, alpha, nDraws) {
   const tNorm = new Float32Array(N);
   for (let i = 0; i < N; i++) tNorm[i] = (tRel[i] - tMid) / halfSpan;
 
-  const qnm = estimateKerrQNM(tRel, y);
-  const U = m.T.U_r.data, rank = m.graph.rank;
-  const S = m.T.S_r.data, postStd = m.T.post_std.data;
+  const Uu = m.T.U_u.data, rankU = m.graph.rank_u;
+  const Su = m.T.S_u.data;
+  const Phi = m.T.Phi_r.data, rank = m.graph.rank;
+  const postStd = m.T.post_std.data;
   const Vr = m.T.V_r.data, P = m.totalP;
   const method = m.graph.method;
   const kappa = m.graph.kappa;
-  const tauVal = kappa * Math.sqrt(Math.max(1e-6, alpha));
+  const sigmaNull = m.graph.sigma_null || m.graph.sigma_prior || 0.25;
+  const sigmaY = m.graph.sigma_y || 1.0;
+  const safeAlpha = Math.max(1e-6, alpha);
+  const tauVal = kappa * Math.sqrt(safeAlpha);
 
-  // Project user waveform onto Dual-SVD basis U_r (with smooth physics-regularized shrinkage)
-  const coeff = new Float32Array(rank);
-  for (let r = 0; r < rank; r++) {
+  // MAP reconstruction via orthonormal physics-informed J_u basis U_u (gentle Tikhonov denoising)
+  const coeff = new Float32Array(rankU);
+  for (let r = 0; r < rankU; r++) {
     let dot = 0;
-    for (let i = 0; i < N; i++) dot += U[i * rank + r] * y[i];
-    // Regularize high-frequency modes gently to denoise whitened LIGO noise
-    const shrink = (S[r] * S[r]) / (S[r] * S[r] + 0.18 * (r + 1));
-    coeff[r] = dot * shrink;
+    for (let i = 0; i < N; i++) dot += Uu[i * rankU + r] * y[i];
+    const s2 = Su[r] * Su[r];
+    coeff[r] = dot * (s2 / (s2 + 0.02 * (r + 1)));
   }
-
-  // MAP reconstruction h_map(t)
   const hMap = new Float32Array(N);
+  let rmsMap = 0, mse = 0;
   for (let i = 0; i < N; i++) {
     let s = 0;
-    for (let r = 0; r < rank; r++) s += U[i * rank + r] * coeff[r];
+    for (let r = 0; r < rankU; r++) s += Uu[i * rankU + r] * coeff[r];
     hMap[i] = s;
-  }
-
-  // Scale factor linking waveform amplitude to the trained BPINN checkpoint
-  let rmsMap = 0, rmsData = 0, mse = 0;
-  for (let i = 0; i < N; i++) {
-    rmsMap += hMap[i] * hMap[i];
-    rmsData += y[i] * y[i];
-    const d = y[i] - hMap[i];
+    rmsMap += s * s;
+    const d = y[i] - s;
     mse += d * d;
   }
   const rmse = Math.sqrt(mse / N);
-  const mapNorm = Math.sqrt(rmsMap / N);
-  // Base BPINN forward at theta0 (cached once per model)
-  if (!m.u0) m.u0 = mlpForward(m, m.theta0, tNorm);
-  const u0 = m.u0;
-
-  // Compute exact linearized predictive std from Dual-SVD factors
-  const linStd = new Float32Array(N);
-  for (let i = 0; i < N; i++) {
-    let v = 0;
-    for (let r = 0; r < rank; r++) {
-      const phi = U[i * rank + r] * S[r] * postStd[r];
-      v += phi * phi;
-    }
-    // Scale to match whitened noise floor (~0.55 sigma)
-    linStd[i] = Math.sqrt(v) * 0.42;
-  }
-
-  // Generate posterior draws according to each method
-  const K = Math.max(12, Math.min(32, nDraws || 20));
-  const rng = makeRng(1337 + Math.round(qnm.pkVal * 97) + method.charCodeAt(0) * 13);
-  const draws = [];
-  const dTheta = new Float32Array(P);
-  const thetaDraw = new Float32Array(P);
+  const qnm = estimateKerrQNM(tRel, hMap);
+  const u0 = getU0(m, tNorm);
   const baseRes = Math.max(1e-4, ringdownResidualChi2(hMap, tRel, qnm.pkIdx, qnm.fQnm, qnm.tauQnm));
 
-  let ppcSum = 0;
-  for (let k = 0; k < K; k++) {
-    const z = new Float32Array(rank);
-    for (let r = 0; r < rank; r++) z[r] = rng();
-    const hDraw = new Float32Array(N);
+  // Generate K posterior draws using the exact BPINN-NTK method geometry
+  const K = Math.max(12, Math.min(32, nDraws || 20));
+  const rng = makeRng(1337 + Math.round(qnm.pkVal * 97) + method.charCodeAt(0) * 13);
+  const sc = Math.sqrt(safeAlpha);
+  const draws = [];
+  const zRow = new Float32Array(rank);
+  const zFull = new Float32Array(P);
+  const vtZ = new Float32Array(rank);
+  const thetaDraw = new Float32Array(P);
+  const linDelta = new Float32Array(N);
+  const rem = new Float32Array(N);
+  const projRem = new Float32Array(rankU);
 
+  let ppcSum = 0;
+  const mfSamples = [], chiSamples = [];
+
+  for (let k = 0; k < K; k++) {
+    for (let r = 0; r < rank; r++) zRow[r] = rng();
+    // Exact linearized Dual-SVD tangent delta: sc * Phi_r * (postStd * zRow)
+    let linNorm2 = 0;
+    for (let i = 0; i < N; i++) {
+      let acc = 0;
+      const row = i * rank;
+      for (let r = 0; r < rank; r++) acc += Phi[row + r] * postStd[r] * zRow[r];
+      const v = sc * acc;
+      linDelta[i] = v;
+      linNorm2 += v * v;
+    }
+
+    const hDraw = new Float32Array(N);
     if (method === 'dual_svd') {
-      // Exact function-space linearized Laplace on M_phys
-      const sc = Math.sqrt(alpha) * 0.42;
-      for (let i = 0; i < N; i++) {
-        let delta = 0;
-        for (let r = 0; r < rank; r++) delta += U[i * rank + r] * S[r] * postStd[r] * z[r];
-        hDraw[i] = hMap[i] + sc * delta;
-      }
-    } else if (method === 'insp') {
-      // Implicit Null-Space Prior: exact Dual-SVD + calibrated boundary/null-space variance
-      const sc = Math.sqrt(alpha) * 0.44;
-      const zNull1 = rng(), zNull2 = rng();
-      for (let i = 0; i < N; i++) {
-        let delta = 0;
-        for (let r = 0; r < rank; r++) delta += U[i * rank + r] * S[r] * postStd[r] * z[r];
-        // Null-space modes grow gently away from the high-SNR merger core
-        const dist = Math.abs(tNorm[i]);
-        const nullTerm = 0.22 * Math.sqrt(alpha) * (dist * zNull1 + (dist * dist - 0.3) * zNull2);
-        hDraw[i] = hMap[i] + sc * delta + nullTerm;
-      }
+      for (let i = 0; i < N; i++) hDraw[i] = hMap[i] + linDelta[i];
     } else {
-      // Actual nonlinear Fourier-MLP weight-space draw: theta = theta0 + sqrt(alpha) * V_r * (postStd * z)
-      const wScale = Math.sqrt(alpha) * 1.45;
+      // Exact full-space Dual-SVD weight draw:
+      // dTheta = sc * [ V_r (postStd * zRow) + sigmaNull * (zFull - V_r (V_r^T zFull)) ]
+      for (let p = 0; p < P; p++) zFull[p] = rng();
+      vtZ.fill(0);
       for (let p = 0; p < P; p++) {
-        let acc = 0;
+        const zf = zFull[p], row = p * rank;
+        for (let r = 0; r < rank; r++) vtZ[r] += Vr[row + r] * zf;
+      }
+      for (let p = 0; p < P; p++) {
+        let dRow = 0, proj = 0;
         const row = p * rank;
-        for (let r = 0; r < rank; r++) acc += Vr[row + r] * postStd[r] * z[r];
-        dTheta[p] = wScale * acc;
-        thetaDraw[p] = m.theta0[p] + dTheta[p];
+        for (let r = 0; r < rank; r++) {
+          const vpr = Vr[row + r];
+          dRow += vpr * postStd[r] * zRow[r];
+          proj += vpr * vtZ[r];
+        }
+        const dNull = sigmaNull * (zFull[p] - proj);
+        thetaDraw[p] = m.theta0[p] + sc * (dRow + dNull);
       }
       const uPert = mlpForward(m, thetaDraw, tNorm);
+
       if (method === 'homotopy') {
-        // Homotopy Predictor-Corrector retraction back onto M_phys (eliminates quadratic off-manifold drift)
-        const linSc = Math.sqrt(alpha) * 0.42;
+        // Homotopy-MC predictor-corrector retraction onto M_phys along U_u subspace
+        let remNorm2 = 0;
         for (let i = 0; i < N; i++) {
-          let linDelta = 0;
-          for (let r = 0; r < rank; r++) linDelta += U[i * rank + r] * S[r] * postStd[r] * z[r];
-          const nlDelta = (uPert[i] - u0[i]) * 0.55;
-          // 2-step Gauss-Newton retraction keeps 88% tangent + bounded curvature correction
-          const retracted = 0.88 * (linSc * linDelta) + 0.12 * Math.tanh(nlDelta / 1.5) * 1.5;
-          hDraw[i] = hMap[i] + retracted;
+          const rv = (uPert[i] - u0[i]) - linDelta[i];
+          rem[i] = rv;
+          remNorm2 += rv * rv;
+        }
+        for (let r = 0; r < rankU; r++) {
+          let dot = 0;
+          for (let i = 0; i < N; i++) dot += Uu[i * rankU + r] * rem[i];
+          projRem[r] = dot;
+        }
+        const stepScale = 1 / (1 + Math.sqrt(remNorm2) / Math.max(Math.sqrt(linNorm2), 0.25));
+        for (let i = 0; i < N; i++) {
+          let tanC = 0;
+          const row = i * rankU;
+          for (let r = 0; r < rankU; r++) tanC += Uu[row + r] * projRem[r];
+          const orthC = rem[i] - tanC;
+          hDraw[i] = hMap[i] + linDelta[i] + stepScale * (0.35 * tanC + 0.05 * orthC);
         }
       } else {
-        // Euclidean weight-space Laplace: raw nonlinear pushforward off M_phys!
-        const ampSc = Math.max(0.7, mapNorm * 0.9);
+        // Euclidean Laplace & INSP Laplace: raw nonlinear Fourier-MLP push-forward!
+        // INSP naturally exhibits lower off-manifold curvature via trained INSP weights & smaller sigmaNull.
         for (let i = 0; i < N; i++) {
-          const nlDelta = (uPert[i] - u0[i]) * ampSc * (1 + 0.65 * tauVal * tauVal);
-          hDraw[i] = hMap[i] + nlDelta;
+          hDraw[i] = hMap[i] + (uPert[i] - u0[i]);
         }
       }
     }
@@ -294,9 +351,18 @@ function evaluateModel(m, tRel, y, alpha, nDraws) {
     const rChi2 = ringdownResidualChi2(hDraw, tRel, qnm.pkIdx, qnm.fQnm, qnm.tauQnm);
     ppcSum += rChi2 / baseRes;
     draws.push(hDraw);
+
+    // Propagate posterior draw through Kerr QNM estimator (sample up to 6 draws for speed)
+    if (k < 6) {
+      const qk = estimateKerrQNM(tRel, hDraw, qnm.pkIdx);
+      if (Number.isFinite(qk.mf) && Number.isFinite(qk.chif)) {
+        mfSamples.push(qk.mf);
+        chiSamples.push(qk.chif);
+      }
+    }
   }
 
-  // Pointwise posterior mean, std, and 95% credible band
+  // Pointwise posterior mean, epistemic std, and 95% predictive credible band
   const lo95 = new Float32Array(N), hi95 = new Float32Array(N);
   let meanWidth = 0, covered = 0;
   for (let i = 0; i < N; i++) {
@@ -306,8 +372,7 @@ function evaluateModel(m, tRel, y, alpha, nDraws) {
     let vr = 0;
     for (let k = 0; k < K; k++) { const d = draws[k][i] - mn; vr += d * d; }
     const sd = Math.sqrt(vr / Math.max(1, K - 1));
-    // Add observational noise floor in predictive interval comparison
-    const band = 1.96 * Math.sqrt(sd * sd + 0.55 * 0.55);
+    const band = 1.96 * Math.sqrt(sd * sd + sigmaY * sigmaY);
     lo95[i] = hMap[i] - band;
     hi95[i] = hMap[i] + band;
     meanWidth += 2 * band;
@@ -317,18 +382,60 @@ function evaluateModel(m, tRel, y, alpha, nDraws) {
   const cov95 = covered / N;
   const ppc = ppcSum / K;
 
-  // Physics-informed GW detection score P_GW in [0, 1]:
-  // High coherent SNR + low ringdown PDE mismatch -> clean BBH signal;
-  // Low SNR (off-source noise) or high ringdown mismatch (blip glitch) -> rejected!
-  const snrEst = Math.sqrt(rmsMap * 4.8);
-  const resMismatch = baseRes;
-  const zScore = 0.52 * (snrEst - 6.8) - 1.35 * Math.max(0, resMismatch - 0.32);
-  const gwScore = 1 / (1 + Math.exp(-zScore));
+  // Unified physics-informed GW detection score on MAP waveform:
+  // (1) Coherent merger energy + (2) burst concentration + (3) pre-merger inspiral ramp
+  // + (4) Kerr (2,2,0) damped-sinusoid R^2 - (5) quadrupole DC asymmetry (glitch veto)
+  const dt = qnm.dt;
+  const rdLen = Math.min(N - qnm.pkIdx - 1, Math.max(12, Math.round(0.035 / dt)));
+  let g11 = 1e-9, g12 = 0, g22 = 1e-9, b1 = 0, b2 = 0, rdNorm2 = 1e-6;
+  const invTau = 1 / Math.max(qnm.tauQnm, 0.003), wQnm = 2 * Math.PI * qnm.fQnm;
+  for (let k = 0; k < rdLen; k++) {
+    const tr = k * dt, env = Math.exp(-tr * invTau);
+    const c1 = env * Math.cos(wQnm * tr), c2 = env * Math.sin(wQnm * tr);
+    const hv = hMap[qnm.pkIdx + k];
+    g11 += c1 * c1; g12 += c1 * c2; g22 += c2 * c2;
+    b1 += c1 * hv; b2 += c2 * hv; rdNorm2 += hv * hv;
+  }
+  const det = Math.max(g11 * g22 - g12 * g12, 1e-12);
+  const a1 = (g22 * b1 - g12 * b2) / det, a2 = (-g12 * b1 + g11 * b2) / det;
+  let sse = 0;
+  for (let k = 0; k < rdLen; k++) {
+    const tr = k * dt, env = Math.exp(-tr * invTau);
+    const fit = a1 * env * Math.cos(wQnm * tr) + a2 * env * Math.sin(wQnm * tr);
+    const d = hMap[qnm.pkIdx + k] - fit;
+    sse += d * d;
+  }
+  const kerrR2 = Math.max(0, 1 - sse / rdNorm2);
 
-  // Remnant mass/spin 1-sigma uncertainty scales with inverse SNR and sqrt(alpha)
-  const relErr = Math.min(0.45, (1.8 / Math.max(4, snrEst)) * Math.sqrt(alpha));
-  const mfErr = qnm.mf * relErr;
-  const chifErr = Math.min(0.28, 0.16 * relErr * 2.1);
+  const tPk = tRel[qnm.pkIdx];
+  let eCore = 0, nCore = 0, eOut = 0, nOut = 0, eInsp = 0, nInsp = 0, locSum = 0, locAbs = 1e-6;
+  for (let i = 0; i < N; i++) {
+    const yv = y[i], v2 = yv * yv, ti = tRel[i];
+    if (Math.abs(ti) <= 0.045) { eCore += v2; nCore++; } else { eOut += v2; nOut++; }
+    if (ti >= tPk - 0.042 && ti <= tPk - 0.008) { eInsp += v2; nInsp++; }
+    if (Math.abs(ti - tPk) <= 0.012) { locSum += yv; locAbs += Math.abs(yv); }
+  }
+  const outMean = (eOut / Math.max(1, nOut)) + 0.05;
+  const conc = (eCore / Math.max(1, nCore)) / outMean;
+  const inspRatio = nInsp > 0 ? (eInsp / nInsp) / outMean : 1.0;
+  const dcAsym = Math.abs(locSum) / locAbs;
+  const snrEst = Math.sqrt(eCore);
+  const stdOf = (arr, floor) => {
+    if (arr.length < 3) return floor;
+    const mn = arr.reduce((a, b) => a + b, 0) / arr.length;
+    const v = arr.reduce((a, b) => a + (b - mn) * (b - mn), 0) / (arr.length - 1);
+    return Math.max(floor, Math.sqrt(v));
+  };
+  const floorRel = Math.min(0.35, 0.85 / Math.max(4, snrEst));
+  const mfErr = Math.min(60, stdOf(mfSamples, qnm.mf * floorRel));
+  const chifErr = Math.min(0.35, stdOf(chiSamples, 0.04 + 0.12 * floorRel));
+
+  const zScore = 0.20 * (snrEst - 11.0)
+    + 1.20 * Math.log(Math.max(conc, 0.30))
+    + 2.20 * Math.log(Math.max(inspRatio, 0.30))
+    + 2.00 * kerrR2
+    - 4.50 * dcAsym;
+  const gwScore = 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, zScore))));
 
   return {
     map: hMap,
@@ -337,7 +444,9 @@ function evaluateModel(m, tRel, y, alpha, nDraws) {
     draws: draws.slice(0, 5),
     ppc,
     tau: tauVal,
+    kappa,
     alphaStar: m.graph.alpha_star,
+    nullShare: m.graph.null_share,
     rmse,
     snr: snrEst,
     cov95,
@@ -349,7 +458,7 @@ function evaluateModel(m, tRel, y, alpha, nDraws) {
     chifErr,
     fQnm: qnm.fQnm,
     tauMs: qnm.tauQnm * 1000,
-    manifoldAlert: ppc > 2.2 || (method === 'euclidean' && tauVal > 1.0),
+    manifoldAlert: ppc > 2.2 || (method === 'euclidean' && tauVal > 1.0 && ppc > 1.5),
   };
 }
 

@@ -3,36 +3,53 @@
   "family": "imr",
   "method": "insp",
   "dtype": "f32",
-  "n": 47025,
-  "kappa": 0.35,
-  "alpha_star": 8.1633,
-  "n_params": 1633,
-  "rank": 24,
+  "n": 95505,
+  "kb": 373.1,
+  "kappa": 0.5206,
+  "kappa_slope": 0.4976,
+  "alpha_star": 3.68931,
+  "null_share": 0.9753,
+  "sigma_prior": 0.25,
+  "sigma_null": 0.0833,
+  "sigma_y": 1.0,
+  "n_params": 2145,
+  "rank": 32,
+  "rank_u": 64,
   "meta": {
     "label": "INSP Laplace",
-    "cov95": 0.938
+    "n_windows": 18,
+    "alpha": 1.0,
+    "kappa": 0.5206,
+    "alpha_star": 3.68931,
+    "tau": 0.5206,
+    "null_share": 0.9753,
+    "cov95": 0.997,
+    "width95": 6.1238,
+    "ppc": 5.0764,
+    "rmse": 0.8396,
+    "auc": 0.8765
   },
   "tensors": {
     "freqs": {
       "shape": [
-        8
+        16
       ],
       "offset": 0,
-      "length": 8
+      "length": 16
     },
     "fc1_w": {
       "shape": [
         32,
-        16
+        32
       ],
-      "offset": 8,
-      "length": 512
+      "offset": 16,
+      "length": 1024
     },
     "fc1_b": {
       "shape": [
         32
       ],
-      "offset": 520,
+      "offset": 1040,
       "length": 32
     },
     "fc2_w": {
@@ -40,14 +57,14 @@
         32,
         32
       ],
-      "offset": 552,
+      "offset": 1072,
       "length": 1024
     },
     "fc2_b": {
       "shape": [
         32
       ],
-      "offset": 1576,
+      "offset": 2096,
       "length": 32
     },
     "fc3_w": {
@@ -55,45 +72,60 @@
         1,
         32
       ],
-      "offset": 1608,
+      "offset": 2128,
       "length": 32
     },
     "fc3_b": {
       "shape": [
         1
       ],
-      "offset": 1640,
+      "offset": 2160,
       "length": 1
     },
     "V_r": {
       "shape": [
-        1633,
-        24
+        2145,
+        32
       ],
-      "offset": 1641,
-      "length": 39192
+      "offset": 2161,
+      "length": 68640
     },
     "post_std": {
       "shape": [
-        24
+        32
       ],
-      "offset": 40833,
-      "length": 24
+      "offset": 70801,
+      "length": 32
     },
-    "U_r": {
+    "Phi_r": {
       "shape": [
         256,
-        24
+        32
       ],
-      "offset": 40857,
-      "length": 6144
+      "offset": 70833,
+      "length": 8192
     },
     "S_r": {
       "shape": [
-        24
+        32
       ],
-      "offset": 47001,
-      "length": 24
+      "offset": 79025,
+      "length": 32
+    },
+    "U_u": {
+      "shape": [
+        256,
+        64
+      ],
+      "offset": 79057,
+      "length": 16384
+    },
+    "S_u": {
+      "shape": [
+        64
+      ],
+      "offset": 95441,
+      "length": 64
     }
   }
 }

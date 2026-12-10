@@ -26,7 +26,9 @@ EVENTS = [
         "m1": 35.6,
         "m2": 30.6,
         "mf": 63.1,
+        "mf_err": 3.3,
         "chif": 0.69,
+        "chif_err": 0.05,
         "snr": 24.4,
         "dist_mpc": 440,
         "desc": "First direct detection of gravitational waves (O1 heavy BBH).",
@@ -39,7 +41,9 @@ EVENTS = [
         "m1": 31.0,
         "m2": 20.1,
         "mf": 49.1,
+        "mf_err": 4.1,
         "chif": 0.66,
+        "chif_err": 0.08,
         "snr": 13.8,
         "dist_mpc": 960,
         "desc": "O2 binary black hole merger at 960 Mpc.",
@@ -47,12 +51,14 @@ EVENTS = [
     {
         "id": "GW170814",
         "gps": 1186741861.53,
-        "detectors": ["H1", "L1"],
+        "detectors": ["H1", "L1", "V1"],
         "band": [35.0, 350.0],
         "m1": 30.7,
         "m2": 25.3,
         "mf": 53.2,
+        "mf_err": 2.8,
         "chif": 0.72,
+        "chif_err": 0.06,
         "snr": 17.7,
         "dist_mpc": 580,
         "desc": "First three-detector BBH observation (Hanford, Livingston, Virgo).",
@@ -65,7 +71,9 @@ EVENTS = [
         "m1": 85.0,
         "m2": 66.0,
         "mf": 142.0,
+        "mf_err": 22.0,
         "chif": 0.72,
+        "chif_err": 0.10,
         "snr": 14.3,
         "dist_mpc": 3920,
         "desc": "Intermediate-mass black hole merger with prominent ringdown.",
@@ -166,7 +174,9 @@ def fetch_event(ev: dict) -> dict:
         "m1": ev["m1"],
         "m2": ev["m2"],
         "mf": ev["mf"],
+        "mf_err": ev["mf_err"],
         "chif": ev["chif"],
+        "chif_err": ev["chif_err"],
         "snr": ev["snr"],
         "dist_mpc": ev["dist_mpc"],
         "band": ev["band"],
@@ -177,7 +187,11 @@ def fetch_event(ev: dict) -> dict:
     }
     for det in ev["detectors"]:
         print(f"Fetching {ev['id']} {det} around GPS {gps}...", flush=True)
-        vals, fs, t0 = fetch_gwosc_32s_hdf5(ev["id"], det)
+        try:
+            vals, fs, t0 = fetch_gwosc_32s_hdf5(ev["id"], det)
+        except Exception as exc:
+            print(f"  Warning: skipping {ev['id']} {det} ({exc})", flush=True)
+            continue
         bp = whiten_and_bandpass(vals, fs, ev["band"][0], ev["band"][1])
 
         # Fine-center on peak envelope within +/- 0.04s of catalog GPS
@@ -212,6 +226,41 @@ def main():
         if out_path.exists():
             print(f"  Using cached {out_path}", flush=True)
             rec = json.loads(out_path.read_text(encoding="utf-8"))
+            changed = False
+            for k in ("mf_err", "chif_err"):
+                if rec.get(k) != ev[k]:
+                    rec[k] = ev[k]
+                    changed = True
+            missing_dets = [d for d in ev["detectors"] if d not in rec.get("detectors", {})]
+            for det in missing_dets:
+                print(f"  Fetching missing detector {ev['id']} {det}...", flush=True)
+                try:
+                    vals, fs, t0 = fetch_gwosc_32s_hdf5(ev["id"], det)
+                    bp = whiten_and_bandpass(vals, fs, ev["band"][0], ev["band"][1])
+                    gps = ev["gps"]
+                    s0 = int(round((gps - 0.04 - t0) * fs))
+                    s1 = int(round((gps + 0.04 - t0) * fs))
+                    pk_local = s0 + int(np.argmax(np.abs(bp[s0:s1])))
+                    t_peak = t0 + pk_local / fs
+                    t_win, y_win = extract_window(bp, t0, fs, t_peak, half_dur=0.10, n_out=256)
+                    rec["detectors"][det] = {
+                        "t_peak": round(t_peak, 6),
+                        "peak_sigma": round(float(np.max(np.abs(y_win))), 3),
+                        "t_rel": np.round(t_win, 6).tolist(),
+                        "strain_whitened": np.round(y_win, 5).tolist(),
+                    }
+                    t_bg, y_bg = extract_window(bp, t0, fs, gps - 8.5, half_dur=0.10, n_out=256)
+                    rec["offsource"][det] = {
+                        "t_center": round(gps - 8.5, 4),
+                        "peak_sigma": round(float(np.max(np.abs(y_bg))), 3),
+                        "t_rel": np.round(t_bg, 6).tolist(),
+                        "strain_whitened": np.round(y_bg, 5).tolist(),
+                    }
+                    changed = True
+                except Exception as exc:
+                    print(f"  Warning: could not fetch {ev['id']} {det}: {exc}", flush=True)
+            if changed:
+                out_path.write_text(json.dumps(rec, indent=2), encoding="utf-8")
         else:
             rec = fetch_event(ev)
             out_path.write_text(json.dumps(rec, indent=2), encoding="utf-8")

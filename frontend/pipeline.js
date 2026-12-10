@@ -1,19 +1,19 @@
 /* BPINN-NTK Gravitational-Wave browser pipeline:
  * archive unpacker (.zip, .tar.gz, .tar, .gz), strain decoders (.csv, .tsv, .txt, .npy, .json),
- * time-window alignment & whitening, model loader (.json + .b64.txt), Web Worker pool, and UQ metrics.
+ * Radix-2 FFT spectral whitening + bandpass, peak alignment, model loader, Web Worker pool, and metrics.
  * Exports window.GWBPINN. */
 (() => {
 'use strict';
 
 const MODELS = [
-  { id: 'dual_svd_imr',  fam: 'imr',      name: 'Dual-SVD LLA',       method: 'dual_svd',  kb: 184, cov95: 0.946, def: true  },
-  { id: 'homotopy_imr',  fam: 'imr',      name: 'Homotopy-MC',        method: 'homotopy',  kb: 184, cov95: 0.952, def: true  },
-  { id: 'insp_imr',      fam: 'imr',      name: 'INSP Laplace',       method: 'insp',      kb: 184, cov95: 0.938, def: false },
-  { id: 'euclidean_imr', fam: 'imr',      name: 'Euclidean Laplace',  method: 'euclidean', kb: 184, cov95: 0.412, def: true  },
-  { id: 'dual_svd_qnm',  fam: 'ringdown', name: 'Dual-SVD LLA',       method: 'dual_svd',  kb: 184, cov95: 0.951, def: true  },
-  { id: 'homotopy_qnm',  fam: 'ringdown', name: 'Homotopy-MC',        method: 'homotopy',  kb: 184, cov95: 0.954, def: true  },
-  { id: 'insp_qnm',      fam: 'ringdown', name: 'INSP Laplace',       method: 'insp',      kb: 184, cov95: 0.944, def: false },
-  { id: 'euclidean_qnm', fam: 'ringdown', name: 'Euclidean Laplace',  method: 'euclidean', kb: 184, cov95: 0.388, def: true  },
+  { id: 'dual_svd_imr',  fam: 'imr',      name: 'Dual-SVD LLA',       method: 'dual_svd',  kb: 268, cov95: NaN, def: true  },
+  { id: 'homotopy_imr',  fam: 'imr',      name: 'Homotopy-MC',        method: 'homotopy',  kb: 268, cov95: NaN, def: true  },
+  { id: 'insp_imr',      fam: 'imr',      name: 'INSP Laplace',       method: 'insp',      kb: 268, cov95: NaN, def: true  },
+  { id: 'euclidean_imr', fam: 'imr',      name: 'Euclidean Laplace',  method: 'euclidean', kb: 268, cov95: NaN, def: true  },
+  { id: 'dual_svd_qnm',  fam: 'ringdown', name: 'Dual-SVD LLA',       method: 'dual_svd',  kb: 268, cov95: NaN, def: true  },
+  { id: 'homotopy_qnm',  fam: 'ringdown', name: 'Homotopy-MC',        method: 'homotopy',  kb: 268, cov95: NaN, def: true  },
+  { id: 'insp_qnm',      fam: 'ringdown', name: 'INSP Laplace',       method: 'insp',      kb: 268, cov95: NaN, def: true  },
+  { id: 'euclidean_qnm', fam: 'ringdown', name: 'Euclidean Laplace',  method: 'euclidean', kb: 268, cov95: NaN, def: true  },
 ];
 
 const TD = new TextDecoder('utf-8');
@@ -151,10 +151,12 @@ function parseNPY(b) {
   const raw = b.subarray(off);
   let arr;
   if (descr.includes('f8')) {
-    const f64 = new Float64Array(raw.buffer, raw.byteOffset, Math.floor(raw.byteLength / 8));
+    const aligned = raw.slice();
+    const f64 = new Float64Array(aligned.buffer, aligned.byteOffset, Math.floor(aligned.byteLength / 8));
     arr = Float32Array.from(f64);
   } else {
-    arr = new Float32Array(raw.buffer, raw.byteOffset, Math.floor(raw.byteLength / 4));
+    const aligned = raw.slice();
+    arr = new Float32Array(aligned.buffer, aligned.byteOffset, Math.floor(aligned.byteLength / 4));
   }
   if (shape.length === 2 && shape[1] === 2) {
     const N = shape[0], t = new Float32Array(N), y = new Float32Array(N);
@@ -181,9 +183,11 @@ function parseLabelFile(txt) {
   const hdr = lines[0].split(',').map(s => s.trim().toLowerCase());
   const fi = hdr.findIndex(h => /file|name|id/.test(h));
   const li = hdr.findIndex(h => /label|class|gw|is_gw/.test(h));
-  const mfi = hdr.findIndex(h => /mf/.test(h));
-  const chi = hdr.findIndex(h => /chi/.test(h));
+  const mfi = hdr.findIndex(h => /^mf($|_solar)/.test(h));
+  const chi = hdr.findIndex(h => /^chi/.test(h) && !/err/.test(h));
   const sni = hdr.findIndex(h => /snr/.test(h));
+  const mfei = hdr.findIndex(h => /mf_err/.test(h));
+  const chiei = hdr.findIndex(h => /chif?_err/.test(h));
   if (fi < 0 || li < 0) return map;
   for (let i = 1; i < lines.length; i++) {
     const p = lines[i].split(',').map(s => s.trim());
@@ -197,6 +201,8 @@ function parseLabelFile(txt) {
       mf: mfi >= 0 ? parseFloat(p[mfi]) : NaN,
       chif: chi >= 0 ? parseFloat(p[chi]) : NaN,
       snr: sni >= 0 ? parseFloat(p[sni]) : NaN,
+      mfErr: mfei >= 0 ? parseFloat(p[mfei]) : NaN,
+      chifErr: chiei >= 0 ? parseFloat(p[chiei]) : NaN,
     };
     map.set(key, rec);
     map.set(stem(key), rec);
@@ -247,6 +253,8 @@ async function buildSamples(flat, log, onStep) {
         trueMf: lInfo && Number.isFinite(lInfo.mf) && lInfo.mf > 0 ? lInfo.mf : null,
         trueChif: lInfo && Number.isFinite(lInfo.chif) && lInfo.chif > 0 ? lInfo.chif : null,
         trueSnr: lInfo && Number.isFinite(lInfo.snr) && lInfo.snr > 0 ? lInfo.snr : null,
+        trueMfErr: lInfo && Number.isFinite(lInfo.mfErr) && lInfo.mfErr > 0 ? lInfo.mfErr : null,
+        trueChifErr: lInfo && Number.isFinite(lInfo.chifErr) && lInfo.chifErr > 0 ? lInfo.chifErr : null,
       });
     } catch (err) {
       log.skipped.push([it.path, err.message]);
@@ -255,7 +263,92 @@ async function buildSamples(flat, log, onStep) {
   return samples;
 }
 
-/* ================================================================== preprocessing (256-pt alignment + MAD whitening) */
+/* ================================================================== Radix-2 FFT + Spectral Whitening */
+function fftRadix2(re, im, invert) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      let t = re[i]; re[i] = re[j]; re[j] = t;
+      t = im[i]; im[i] = im[j]; im[j] = t;
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = (2 * Math.PI / len) * (invert ? 1 : -1);
+    const wRe = Math.cos(ang), wIm = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let curRe = 1, curIm = 0;
+      const half = len >> 1;
+      for (let j = 0; j < half; j++) {
+        const uRe = re[i + j], uIm = im[i + j];
+        const vRe = re[i + j + half] * curRe - im[i + j + half] * curIm;
+        const vIm = re[i + j + half] * curIm + im[i + j + half] * curRe;
+        re[i + j] = uRe + vRe; im[i + j] = uIm + vIm;
+        re[i + j + half] = uRe - vRe; im[i + j + half] = uIm - vIm;
+        const nRe = curRe * wRe - curIm * wIm;
+        curIm = curRe * wIm + curIm * wRe;
+        curRe = nRe;
+      }
+    }
+  }
+  if (invert) {
+    for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+  }
+}
+
+/* Zero-phase FFT spectral whitening + [35, 350] Hz smooth bandpass for raw unwhitened strain */
+function fftWhitenBandpass(y, fs, fLo = 35, fHi = 350) {
+  const M = y.length;
+  let nFft = 1;
+  while (nFft < M) nFft <<= 1;
+  const re = new Float64Array(nFft), im = new Float64Array(nFft);
+  let mean = 0;
+  for (let i = 0; i < M; i++) mean += y[i];
+  mean /= M;
+  // Tukey-like edge taper (alpha = 0.08)
+  const tap = Math.max(1, Math.floor(0.04 * M));
+  for (let i = 0; i < M; i++) {
+    let w = 1;
+    if (i < tap) w = 0.5 * (1 - Math.cos(Math.PI * i / tap));
+    else if (i >= M - tap) w = 0.5 * (1 - Math.cos(Math.PI * (M - 1 - i) / tap));
+    re[i] = (y[i] - mean) * w;
+  }
+  fftRadix2(re, im, false);
+
+  // Smooth local ASD estimate via moving average of |X(f)|^2
+  const half = nFft >> 1;
+  const pow = new Float64Array(half + 1);
+  for (let k = 0; k <= half; k++) pow[k] = re[k] * re[k] + im[k] * im[k];
+  const bw = Math.max(3, Math.floor(half / 32));
+  const asd = new Float64Array(half + 1);
+  for (let k = 0; k <= half; k++) {
+    const a = Math.max(1, k - bw), b = Math.min(half, k + bw);
+    let acc = 0;
+    for (let j = a; j <= b; j++) acc += pow[j];
+    asd[k] = Math.sqrt(acc / Math.max(1, b - a + 1) + 1e-60);
+  }
+  const df = fs / nFft;
+  for (let k = 0; k <= half; k++) {
+    const f = k * df;
+    // Smooth cosine-squared bandpass taper [fLo, fHi]
+    let bp = 1;
+    if (f < fLo) bp = f < fLo * 0.7 ? 0 : Math.pow(Math.sin(0.5 * Math.PI * (f - fLo * 0.7) / (0.3 * fLo)), 2);
+    else if (f > fHi) bp = f > fHi * 1.2 ? 0 : Math.pow(Math.cos(0.5 * Math.PI * (f - fHi) / (0.2 * fHi)), 2);
+    const gain = bp / asd[k];
+    re[k] *= gain; im[k] *= gain;
+    if (k > 0 && k < half) {
+      re[nFft - k] *= gain; im[nFft - k] *= gain;
+    }
+  }
+  fftRadix2(re, im, true);
+  const out = new Float32Array(M);
+  for (let i = 0; i < M; i++) out[i] = re[i];
+  return out;
+}
+
+/* ================================================================== preprocessing (256-pt alignment + whitening) */
 function quantile(sorted, q) {
   const p = (sorted.length - 1) * q, i = Math.floor(p), f = p - i;
   return i + 1 < sorted.length ? sorted[i] * (1 - f) + sorted[i + 1] * f : sorted[i];
@@ -263,25 +356,54 @@ function quantile(sorted, q) {
 
 function prepareStrain(s, cfg) {
   const N = 256;
-  const tIn = s.tRaw, yIn = s.yRaw, M = yIn.length;
-  // Center time axis around midpoint (or peak if alignPeak enabled)
+  const tIn = s.tRaw;
+  let yWork = s.yRaw;
+  const M = yWork.length;
   let t0 = tIn[0], t1 = tIn[M - 1];
   if (!(t1 > t0)) { t0 = -0.10; t1 = 0.10; }
+  const dur = t1 - t0;
+  const fs = (M - 1) / Math.max(dur, 1e-6);
+
+  // Check raw scale for FFT whitening when raw unnormalized (~1e-21) strain is uploaded
+  const rawSrt = Float32Array.from(yWork).sort();
+  const rawMed = quantile(rawSrt, 0.5);
+  const rawDev = Float32Array.from(yWork, v => Math.abs(v - rawMed)).sort();
+  const rawMad = 1.4826 * quantile(rawDev, 0.5);
+  if (cfg.whiten === 'fft' || (cfg.whiten === 'auto' && rawMad > 0 && rawMad < 1e-10 && fs > 500)) {
+    yWork = fftWhitenBandpass(yWork, fs, 35, Math.min(350, 0.45 * fs));
+  }
+
+  // Optional peak-envelope alignment: center output window around max |y| in central 80%
+  let tCenter = 0.5 * (t0 + t1);
+  let halfWin = 0.5 * dur;
+  if (cfg.alignPeak && M >= 32) {
+    const iA = Math.floor(M * 0.1), iB = Math.floor(M * 0.9);
+    let pkI = Math.floor(M / 2), pkV = -1;
+    for (let i = iA; i < iB; i++) {
+      const a = Math.abs(yWork[i]);
+      if (a > pkV) { pkV = a; pkI = i; }
+    }
+    tCenter = tIn[pkI];
+    halfWin = Math.min(0.10, 0.5 * dur);
+  }
+
   const tOut = new Float32Array(N), yOut = new Float32Array(N);
-  const tMid = 0.5 * (t0 + t1);
   for (let i = 0; i < N; i++) {
-    const u = i / (N - 1);
+    const rel = -halfWin + (2 * halfWin * i) / (N - 1);
+    const tTarget = tCenter + rel;
+    const u = Math.max(0, Math.min(1, (tTarget - t0) / Math.max(dur, 1e-9)));
     const pos = u * (M - 1);
     const lo = Math.floor(pos), hi = Math.min(M - 1, lo + 1), fr = pos - lo;
-    tOut[i] = (tIn[lo] * (1 - fr) + tIn[hi] * fr) - tMid;
-    yOut[i] = yIn[lo] * (1 - fr) + yIn[hi] * fr;
+    tOut[i] = rel;
+    yOut[i] = yWork[lo] * (1 - fr) + yWork[hi] * fr;
   }
-  // Optional robust MAD whitening if raw strain is unnormalized (e.g. ~1e-21 raw LIGO)
+
+  // Robust MAD normalization to sigma units
   const srt = Float32Array.from(yOut).sort();
   const med = quantile(srt, 0.5);
   const dev = Float32Array.from(yOut, v => Math.abs(v - med)).sort();
   const mad = 1.4826 * quantile(dev, 0.5);
-  if (cfg.whiten === 'always' || (cfg.whiten === 'auto' && (mad < 0.05 || mad > 15))) {
+  if (cfg.whiten === 'always' || cfg.whiten === 'fft' || (cfg.whiten === 'auto' && (mad < 0.05 || mad > 15))) {
     const scale = Math.max(mad, 1e-30);
     for (let i = 0; i < N; i++) yOut[i] = (yOut[i] - med) / scale;
   }
@@ -303,24 +425,20 @@ function sparkThumb(y, map, lo95, hi95, alert) {
   const X = i => 8 + (i / (N - 1)) * (W - 16);
   const Y = v => H / 2 - (Math.max(-ymax, Math.min(ymax, v)) / ymax) * (H * 0.43);
 
-  // Zero axis
   cx.strokeStyle = '#1b1b1a'; cx.lineWidth = 1;
   cx.beginPath(); cx.moveTo(0, H / 2); cx.lineTo(W, H / 2); cx.stroke();
 
-  // 95% credible band
   cx.fillStyle = alert ? 'rgba(248, 113, 113, 0.22)' : 'rgba(255, 255, 255, 0.16)';
   cx.beginPath();
   for (let i = 0; i < N; i++) { const x = X(i), yy = Y(hi95[i]); i === 0 ? cx.moveTo(x, yy) : cx.lineTo(x, yy); }
   for (let i = N - 1; i >= 0; i--) cx.lineTo(X(i), Y(lo95[i]));
   cx.closePath(); cx.fill();
 
-  // Raw whitened strain
   cx.strokeStyle = '#4c4c4a'; cx.lineWidth = 1;
   cx.beginPath();
   for (let i = 0; i < N; i++) { const x = X(i), yy = Y(y[i]); i === 0 ? cx.moveTo(x, yy) : cx.lineTo(x, yy); }
   cx.stroke();
 
-  // MAP reconstruction
   cx.strokeStyle = alert ? '#fca5a5' : '#ffffff'; cx.lineWidth = 1.6;
   cx.beginPath();
   for (let i = 0; i < N; i++) { const x = X(i), yy = Y(map[i]); i === 0 ? cx.moveTo(x, yy) : cx.lineTo(x, yy); }
@@ -329,7 +447,7 @@ function sparkThumb(y, map, lo95, hi95, alert) {
   return cv.toDataURL('image/png');
 }
 
-/* ================================================================== model loading + worker pool */
+/* ================================================================== model & benchmark loading */
 const BUF = new Map(), GRAPH = new Map();
 
 function b64bytes(txt) {
@@ -357,6 +475,19 @@ async function fetchModel(id, onBytes) {
   const bytes = b64bytes(await fetchText('models/' + id + '.b64.txt', onBytes));
   if (bytes.length !== g.n * 4) throw new Error('model weights ' + id + ' size mismatch (' + bytes.length + ' vs ' + g.n * 4 + ')');
   GRAPH.set(id, g); BUF.set(id, bytes.buffer);
+  const entry = MODELS.find(m => m.id === id);
+  if (entry) {
+    if (Number.isFinite(g.kb)) entry.kb = Math.round(g.kb);
+    if (g.meta && Number.isFinite(g.meta.cov95)) entry.cov95 = g.meta.cov95;
+    entry.kappa = g.kappa;
+    entry.alphaStar = g.alpha_star;
+  }
+}
+
+async function fetchBenchmarks() {
+  const r = await fetch('data/benchmarks.json');
+  if (!r.ok) throw new Error('benchmarks.json: HTTP ' + r.status);
+  return r.json();
 }
 
 async function fetchSample(url) { return b64bytes(await fetchText(url + '.b64.txt')); }
@@ -442,7 +573,8 @@ function summarizeMethod(samples, id) {
 }
 
 window.GWBPINN = {
-  MODELS, fetchSample, unpackInputs, buildSamples, prepareStrain, sparkThumb,
+  MODELS, fetchSample, fetchBenchmarks, unpackInputs, buildSamples,
+  prepareStrain, fftWhitenBandpass, sparkThumb,
   fetchModel, Runner, summarizeMethod, GRAPH,
 };
 })();

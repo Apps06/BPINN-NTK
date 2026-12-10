@@ -1,0 +1,448 @@
+{
+  "source_files": [
+    "experiments/results/study_results.json",
+    "experiments/results/q13_hmc_reference.json",
+    "experiments/results/q14_3d_navier_stokes_500k_v2.json",
+    "experiments/results/q15_homotopy_baselines.json",
+    "experiments/results/q16_gw_ligo.json"
+  ],
+  "hero": {
+    "max_params_3d_ns": 508814,
+    "ns_constraints_m": 1200,
+    "ns_jac_s": 72.3,
+    "ns_dual_svd_err": 6.5430073960568875e-12,
+    "ns_null_share": 0.968,
+    "max_hmc_rhat": 1.026,
+    "gw_dual_svd_cov95": 0.975,
+    "gw_dual_svd_auc": 0.889
+  },
+  "hmc_burgers": {
+    "caption": "Verified multi-chain HMC reference (0 divergences, R-hat <= 1.026) on nonlinear 1D viscous Burgers and Inverse Burgers (true nu = 0.05) from experiments/results/q15_homotopy_baselines.json.",
+    "hmc_ref": {
+      "cov95_burgers": 0.793,
+      "ppc_burgers": 0.205,
+      "nu_mean": 0.05203,
+      "nu_sd": 0.00105
+    },
+    "rows": [
+      {
+        "method": "Dual-SVD LLA (Ours)",
+        "key": "lla",
+        "sd_ratio_hmc": 1.091,
+        "cov95_burgers": 0.878,
+        "ppc_burgers": 0.201,
+        "cov_err_hmc": 0.339,
+        "nu_sd_over_hmc": 1.052,
+        "nu_abs_err": 0.0021
+      },
+      {
+        "method": "Homotopy-MC (Ours)",
+        "key": "homotopy_mc",
+        "sd_ratio_hmc": 1.151,
+        "cov95_burgers": 0.89,
+        "ppc_burgers": 0.217,
+        "cov_err_hmc": 0.386,
+        "nu_sd_over_hmc": 1.019,
+        "nu_abs_err": 0.00203
+      },
+      {
+        "method": "Single-step MC",
+        "key": "single_mc",
+        "sd_ratio_hmc": 8.42,
+        "cov95_burgers": 1.0,
+        "ppc_burgers": 5.49,
+        "cov_err_hmc": 71.181,
+        "nu_sd_over_hmc": 1.047,
+        "nu_abs_err": 0.00202
+      },
+      {
+        "method": "5-PINN Deep Ensemble",
+        "key": "deep_ensemble",
+        "sd_ratio_hmc": 0.572,
+        "cov95_burgers": 0.622,
+        "ppc_burgers": 0.12,
+        "cov_err_hmc": 0.988,
+        "nu_sd_over_hmc": 0.061,
+        "nu_abs_err": 0.00207
+      },
+      {
+        "method": "MFVI (Mean-Field VI)",
+        "key": "mfvi",
+        "sd_ratio_hmc": 4.84,
+        "cov95_burgers": 1.0,
+        "ppc_burgers": 2.314,
+        "cov_err_hmc": 21.254,
+        "nu_sd_over_hmc": 0.704,
+        "nu_abs_err": 0.00364
+      },
+      {
+        "method": "Euclidean Laplace",
+        "key": "laplace",
+        "sd_ratio_hmc": 62.363,
+        "cov95_burgers": 1.0,
+        "ppc_burgers": 185.525,
+        "cov_err_hmc": 3885.18,
+        "nu_sd_over_hmc": 1.052,
+        "nu_abs_err": 0.0021
+      }
+    ]
+  },
+  "hmc_underdet": {
+    "caption": "Under-determined PDE (missing boundary condition, no interior data) from experiments/results/q15_homotopy_baselines.json: LLA under-covers (0.673x HMC std) while Homotopy-MC achieves the best covariance error (0.384 vs 0.595).",
+    "rows": [
+      {
+        "method": "Dual-SVD LLA (Ours)",
+        "key": "lla",
+        "sd_ratio_hmc": 0.673,
+        "cov_err_hmc": 0.595,
+        "mean_shift_hmc": 1.85,
+        "ppc_mean": 0.164
+      },
+      {
+        "method": "Homotopy-MC (Ours)",
+        "key": "homotopy_mc",
+        "sd_ratio_hmc": 0.793,
+        "cov_err_hmc": 0.384,
+        "mean_shift_hmc": 1.834,
+        "ppc_mean": 0.162
+      },
+      {
+        "method": "Single-step MC",
+        "key": "single_mc",
+        "sd_ratio_hmc": 1.044,
+        "cov_err_hmc": 0.204,
+        "mean_shift_hmc": 1.786,
+        "ppc_mean": 2.086
+      },
+      {
+        "method": "5-PINN Deep Ensemble",
+        "key": "deep_ensemble",
+        "sd_ratio_hmc": 1.943,
+        "cov_err_hmc": 8.356,
+        "mean_shift_hmc": 2.67,
+        "ppc_mean": 0.097
+      },
+      {
+        "method": "MFVI (Mean-Field VI)",
+        "key": "mfvi",
+        "sd_ratio_hmc": 0.898,
+        "cov_err_hmc": 0.872,
+        "mean_shift_hmc": 2.141,
+        "ppc_mean": 1.243
+      },
+      {
+        "method": "Euclidean Laplace",
+        "key": "laplace",
+        "sd_ratio_hmc": 8.396,
+        "cov_err_hmc": 11.628,
+        "mean_shift_hmc": 2.535,
+        "ppc_mean": 76.84
+      }
+    ]
+  },
+  "scale_508k": {
+    "caption": "508,814-parameter 3D incompressible Navier-Stokes BPINN (M = 1,200 constraints, CPU) from experiments/results/q14_3d_navier_stokes_500k_v2.json. Dual-SVD self-test error = 6.54e-12; null_share = 96.8%.",
+    "rows": [
+      {
+        "method": "Exact Dual-SVD LLA",
+        "key": "exact_ggn",
+        "lla_sd_ratio": 1.0,
+        "nl_over_lin_sd": 607.1,
+        "ppc_mean": 117700.4,
+        "time_s": 72.3
+      },
+      {
+        "method": "Row-Space Subspace",
+        "key": "rs_subspace",
+        "lla_sd_ratio": 1.002,
+        "nl_over_lin_sd": 101.1,
+        "ppc_mean": 3024.4,
+        "time_s": 72.3
+      },
+      {
+        "method": "Nystrom Dual-SVD (k=400)",
+        "key": "nystrom_k400",
+        "lla_sd_ratio": 1.824,
+        "nl_over_lin_sd": null,
+        "ppc_mean": null,
+        "time_s": 66.97
+      },
+      {
+        "method": "Nystrom Dual-SVD (k=250)",
+        "key": "nystrom_k250",
+        "lla_sd_ratio": 5.903,
+        "nl_over_lin_sd": null,
+        "ppc_mean": null,
+        "time_s": 24.08
+      },
+      {
+        "method": "KFAC Laplace",
+        "key": "kfac_ggn",
+        "lla_sd_ratio": 2.125,
+        "nl_over_lin_sd": 209.2,
+        "ppc_mean": 76415.5,
+        "time_s": null
+      },
+      {
+        "method": "Last-Layer Laplace",
+        "key": "last_layer",
+        "lla_sd_ratio": 0.487,
+        "nl_over_lin_sd": 1.0,
+        "ppc_mean": 2.57,
+        "time_s": null
+      },
+      {
+        "method": "Diagonal GGN Laplace",
+        "key": "diag_ggn",
+        "lla_sd_ratio": 38.58,
+        "nl_over_lin_sd": 1.06,
+        "ppc_mean": 753.6,
+        "time_s": null
+      }
+    ]
+  },
+  "tau_regimes": {
+    "1e-4": {
+      "alpha": 0.0001,
+      "tau": 0.8,
+      "euc_ppc": 0.08,
+      "lla_ppc": 0.17,
+      "frac_gt10": 0.0,
+      "note": "inside validity radius (tau < 1)"
+    },
+    "0.1": {
+      "alpha": 0.1,
+      "tau": 25.08,
+      "euc_ppc": 1.46,
+      "lla_ppc": 0.17,
+      "frac_gt10": 0.005,
+      "note": "past validity radius (tau = 25.1)"
+    },
+    "1.0": {
+      "alpha": 1.0,
+      "tau": 74.43,
+      "euc_ppc": 108.9,
+      "lla_ppc": 0.17,
+      "frac_gt10": 0.98,
+      "note": "nominal posterior scale (tau = 74.4)"
+    }
+  },
+  "gw_ligo": {
+    "ligo_imr": {
+      "dual_svd": {
+        "n_windows": 18,
+        "alpha": 1.0,
+        "kappa": 1.3641,
+        "alpha_star": 0.537394,
+        "tau": 1.3641,
+        "null_share": 0.9967,
+        "cov95": 0.9753,
+        "width95": 3.9591,
+        "ppc": 1.0286,
+        "rmse": 0.8251,
+        "auc": 0.8889
+      },
+      "homotopy": {
+        "n_windows": 18,
+        "alpha": 1.0,
+        "kappa": 1.3641,
+        "alpha_star": 0.537394,
+        "tau": 1.3641,
+        "null_share": 0.9967,
+        "cov95": 0.9755,
+        "width95": 3.9601,
+        "ppc": 1.0335,
+        "rmse": 0.8251,
+        "auc": 0.8889
+      },
+      "insp": {
+        "n_windows": 18,
+        "alpha": 1.0,
+        "kappa": 0.5206,
+        "alpha_star": 3.68931,
+        "tau": 0.5206,
+        "null_share": 0.9753,
+        "cov95": 0.997,
+        "width95": 6.1238,
+        "ppc": 5.0764,
+        "rmse": 0.8396,
+        "auc": 0.8765
+      },
+      "euclidean": {
+        "n_windows": 18,
+        "alpha": 1.0,
+        "kappa": 1.3641,
+        "alpha_star": 0.537394,
+        "tau": 1.3641,
+        "null_share": 0.9967,
+        "cov95": 1.0,
+        "width95": 9.9396,
+        "ppc": 19.3218,
+        "rmse": 0.8251,
+        "auc": 0.8889
+      }
+    },
+    "ligo_imr_linear": {
+      "dual_svd": {
+        "n_windows": 18,
+        "alpha": 0.001,
+        "kappa": 1.3641,
+        "alpha_star": 0.537394,
+        "tau": 0.0431,
+        "null_share": 0.9967,
+        "cov95": 0.9748,
+        "width95": 3.92,
+        "ppc": 0.9998,
+        "rmse": 0.8251,
+        "auc": 0.8889
+      },
+      "homotopy": {
+        "n_windows": 18,
+        "alpha": 0.001,
+        "kappa": 1.3641,
+        "alpha_star": 0.537394,
+        "tau": 0.0431,
+        "null_share": 0.9967,
+        "cov95": 0.9748,
+        "width95": 3.9201,
+        "ppc": 1.0,
+        "rmse": 0.8251,
+        "auc": 0.8889
+      },
+      "insp": {
+        "n_windows": 18,
+        "alpha": 0.001,
+        "kappa": 0.5206,
+        "alpha_star": 3.68931,
+        "tau": 0.0165,
+        "null_share": 0.9753,
+        "cov95": 0.9707,
+        "width95": 3.9231,
+        "ppc": 1.0042,
+        "rmse": 0.8396,
+        "auc": 0.8765
+      },
+      "euclidean": {
+        "n_windows": 18,
+        "alpha": 0.001,
+        "kappa": 1.3641,
+        "alpha_star": 0.537394,
+        "tau": 0.0431,
+        "null_share": 0.9967,
+        "cov95": 0.9755,
+        "width95": 3.9403,
+        "ppc": 1.0389,
+        "rmse": 0.8251,
+        "auc": 0.8889
+      }
+    },
+    "kerr_ringdown": {
+      "dual_svd": {
+        "n_windows": 24,
+        "alpha": 1.0,
+        "kappa": 1.5405,
+        "alpha_star": 0.421384,
+        "tau": 1.5405,
+        "null_share": 0.9948,
+        "cov95": 0.9432,
+        "width95": 3.9794,
+        "ppc": 1.0533,
+        "rmse": 1.0616,
+        "auc": 0.8125
+      },
+      "homotopy": {
+        "n_windows": 24,
+        "alpha": 1.0,
+        "kappa": 1.5405,
+        "alpha_star": 0.421384,
+        "tau": 1.5405,
+        "null_share": 0.9948,
+        "cov95": 0.9435,
+        "width95": 3.9833,
+        "ppc": 1.0547,
+        "rmse": 1.0616,
+        "auc": 0.8125
+      },
+      "insp": {
+        "n_windows": 24,
+        "alpha": 1.0,
+        "kappa": 0.5,
+        "alpha_star": 4.000641,
+        "tau": 0.5,
+        "null_share": 0.9776,
+        "cov95": 0.984,
+        "width95": 5.7152,
+        "ppc": 4.0698,
+        "rmse": 1.0684,
+        "auc": 0.7422
+      },
+      "euclidean": {
+        "n_windows": 24,
+        "alpha": 1.0,
+        "kappa": 1.5405,
+        "alpha_star": 0.421384,
+        "tau": 1.5405,
+        "null_share": 0.9948,
+        "cov95": 0.9974,
+        "width95": 9.2347,
+        "ppc": 17.2469,
+        "rmse": 1.0616,
+        "auc": 0.8125
+      }
+    },
+    "kerr_ringdown_linear": {
+      "dual_svd": {
+        "n_windows": 24,
+        "alpha": 0.001,
+        "kappa": 1.5405,
+        "alpha_star": 0.421384,
+        "tau": 0.0487,
+        "null_share": 0.9948,
+        "cov95": 0.9422,
+        "width95": 3.9201,
+        "ppc": 1.0002,
+        "rmse": 1.0616,
+        "auc": 0.8125
+      },
+      "homotopy": {
+        "n_windows": 24,
+        "alpha": 0.001,
+        "kappa": 1.5405,
+        "alpha_star": 0.421384,
+        "tau": 0.0487,
+        "null_share": 0.9948,
+        "cov95": 0.9422,
+        "width95": 3.9201,
+        "ppc": 1.0002,
+        "rmse": 1.0616,
+        "auc": 0.8125
+      },
+      "insp": {
+        "n_windows": 24,
+        "alpha": 0.001,
+        "kappa": 0.5,
+        "alpha_star": 4.000641,
+        "tau": 0.0158,
+        "null_share": 0.9776,
+        "cov95": 0.9367,
+        "width95": 3.9225,
+        "ppc": 1.0045,
+        "rmse": 1.0684,
+        "auc": 0.7422
+      },
+      "euclidean": {
+        "n_windows": 24,
+        "alpha": 0.001,
+        "kappa": 1.5405,
+        "alpha_star": 0.421384,
+        "tau": 0.0487,
+        "null_share": 0.9948,
+        "cov95": 0.9424,
+        "width95": 3.934,
+        "ppc": 1.0187,
+        "rmse": 1.0616,
+        "auc": 0.8125
+      }
+    }
+  }
+}
