@@ -338,17 +338,17 @@ function drawWaveformChart(el, t, y, out) {
     let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Whitened strain and 95 percent posterior band">`;
     [-1, 0, 1].forEach(k => {
       const val = k * ymax * 0.75;
-      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(val)}" y2="${Y(val)}" stroke="#241b36"/><text x="${m.l - 6}" y="${Y(val) + 4}" fill="#7f7399" font-size="10" text-anchor="end">${val.toFixed(1)}σ</text>`;
+      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(val)}" y2="${Y(val)}" stroke="#162e38"/><text x="${m.l - 6}" y="${Y(val) + 4}" fill="#6e939e" font-size="10" text-anchor="end">${val.toFixed(1)}σ</text>`;
     });
     let poly = '';
     for (let i = 0; i < N; i++) poly += `${X(i).toFixed(1)},${Y(out.hi95[i]).toFixed(1)} `;
     for (let i = N - 1; i >= 0; i--) poly += `${X(i).toFixed(1)},${Y(out.lo95[i]).toFixed(1)} `;
-    s += `<polygon points="${poly}" fill="${out.manifoldAlert ? 'rgba(248,113,113,0.20)' : 'rgba(192,132,252,0.18)'}"/>`;
+    s += `<polygon points="${poly}" fill="${out.manifoldAlert ? 'rgba(248,113,113,0.20)' : 'rgba(124,232,230,0.18)'}"/>`;
     const ptsY = Array.from(y, (v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
-    s += `<polyline points="${ptsY}" fill="none" stroke="#64587d" stroke-width="1"/>`;
+    s += `<polyline points="${ptsY}" fill="none" stroke="#4f7480" stroke-width="1"/>`;
     // Render individual posterior sample trajectories (out.draws)
     if (st.showDraws && out.draws && out.draws.length) {
-      const dCol = out.manifoldAlert ? 'rgba(248,113,113,0.48)' : 'rgba(192,132,252,0.42)';
+      const dCol = out.manifoldAlert ? 'rgba(248,113,113,0.48)' : 'rgba(124,232,230,0.42)';
       for (const tr of out.draws) {
         const ptsD = Array.from(tr, (v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
         s += `<polyline points="${ptsD}" fill="none" stroke="${dCol}" stroke-width="0.9"/>`;
@@ -379,7 +379,7 @@ function drawPPCChart(el, ids, M, alphaStar) {
     });
     ids.forEach((id, i) => {
       const v = M[id].ppc, x = m.l + i * bw + bw * 0.2, barW = bw * 0.6, hl = id === st.hl;
-      const fill = v > 2.2 ? '#ef4444' : hl ? '#e9d5ff' : '#6c5a8c';
+      const fill = v > 2.2 ? '#ef4444' : hl ? '#d8fbf9' : '#4a7a85';
       const yTop = Y(v);
       s += `<rect x="${x.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, m.t + h - yTop).toFixed(1)}" rx="3" fill="${fill}" opacity="${hl ? 1 : 0.72}"/>`;
       s += `<text x="${(x + barW / 2).toFixed(1)}" y="${(yTop - 4).toFixed(1)}" fill="#e5e5e2" font-size="10" text-anchor="middle">${v >= 10 ? v.toFixed(1) : v.toFixed(2)}×</text>`;
@@ -411,11 +411,11 @@ function drawRemnantChart(el, S, hlId, activeIdx) {
       if (ev.trueMf && ev.trueChif) {
         hasCatalog = true;
         const tx = X(ev.trueMf), ty = Y(ev.trueChif), sz = act ? 5 : 3.5;
-        s += `<line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="${act ? '#c084fc' : 'rgba(192,132,252,0.38)'}" stroke-dasharray="2 2" stroke-width="1"/>`;
-        s += `<path d="M${(tx - sz).toFixed(1)},${ty.toFixed(1)}h${(2 * sz).toFixed(1)}M${tx.toFixed(1)},${(ty - sz).toFixed(1)}v${(2 * sz).toFixed(1)}" stroke="${act ? '#d8b4fe' : '#a855f7'}" stroke-width="${act ? 1.8 : 1.1}"/>`;
+        s += `<line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="${act ? '#7ce8e6' : 'rgba(124,232,230,0.38)'}" stroke-dasharray="2 2" stroke-width="1"/>`;
+        s += `<path d="M${(tx - sz).toFixed(1)},${ty.toFixed(1)}h${(2 * sz).toFixed(1)}M${tx.toFixed(1)},${(ty - sz).toFixed(1)}v${(2 * sz).toFixed(1)}" stroke="${act ? '#a7f3d0' : '#38d6d0'}" stroke-width="${act ? 1.8 : 1.1}"/>`;
       }
     });
-    if (hasCatalog) s += `<text x="${W - m.r}" y="${m.t + 8}" fill="#d8b4fe" font-size="10" text-anchor="end">+ LVK / true reference</text>`;
+    if (hasCatalog) s += `<text x="${W - m.r}" y="${m.t + 8}" fill="#a7f3d0" font-size="10" text-anchor="end">+ LVK / true reference</text>`;
     s += `<text x="${W - m.r}" y="${H - 1}" fill="#6d6d6a" font-size="10" text-anchor="end">Remnant mass M_f vs spin χ_f</text>`;
     el.innerHTML = s + '</svg>';
   };
