@@ -415,7 +415,11 @@ function sparkThumb(y, map, lo95, hi95, alert) {
   const W = 280, H = 132, cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const cx = cv.getContext('2d');
+<<<<<<< HEAD
   cx.fillStyle = '#061017'; cx.fillRect(0, 0, W, H);
+=======
+  cx.fillStyle = '#050d11'; cx.fillRect(0, 0, W, H);
+>>>>>>> 1d433ea6dbc7cdfc2d844b95c306ec62197a6563
   const N = y.length;
   let ymax = 3.5;
   for (let i = 0; i < N; i++) {
@@ -425,10 +429,17 @@ function sparkThumb(y, map, lo95, hi95, alert) {
   const X = i => 8 + (i / (N - 1)) * (W - 16);
   const Y = v => H / 2 - (Math.max(-ymax, Math.min(ymax, v)) / ymax) * (H * 0.43);
 
+<<<<<<< HEAD
   cx.strokeStyle = '#173446'; cx.lineWidth = 1;
   cx.beginPath(); cx.moveTo(0, H / 2); cx.lineTo(W, H / 2); cx.stroke();
 
   cx.fillStyle = alert ? 'rgba(248, 113, 113, 0.22)' : 'rgba(56, 201, 219, 0.22)';
+=======
+  cx.strokeStyle = '#162e38'; cx.lineWidth = 1;
+  cx.beginPath(); cx.moveTo(0, H / 2); cx.lineTo(W, H / 2); cx.stroke();
+
+  cx.fillStyle = alert ? 'rgba(248, 113, 113, 0.22)' : 'rgba(124, 232, 230, 0.22)';
+>>>>>>> 1d433ea6dbc7cdfc2d844b95c306ec62197a6563
   cx.beginPath();
   for (let i = 0; i < N; i++) { const x = X(i), yy = Y(hi95[i]); i === 0 ? cx.moveTo(x, yy) : cx.lineTo(x, yy); }
   for (let i = N - 1; i >= 0; i--) cx.lineTo(X(i), Y(lo95[i]));
