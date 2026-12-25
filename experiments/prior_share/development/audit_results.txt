@@ -1,0 +1,56 @@
+reg 13 0.2582417582417582 0.7472527472527472 1.0030258853092278
+div, discarded 3401.0 18.0 max bad 15.0 problem Burg
+included 27 rho share,chi,shift,cov,GM LLA,rmap,gate,ratio,arith LLA,gate [0.8388 0.2784 0.9298 0.6569 0.4349 0.3528 0.2784 0.6402 0.8139 1.2718]
+clean 25 rho share,chi,shift,cov,GM LLA,rmap,gate,ratio,arith LLA,gate [0.9554 0.2785 0.9385 0.9054 0.4091 0.2882 0.2242 0.548  0.8013 0.3492]
+strict 17 rho share,chi,shift,cov,GM LLA,rmap,gate,ratio,arith LLA,gate [0.9289 0.3897 0.9265 0.8309 0.3196 0.3782 0.2607 0.8157 0.7725 1.8161]
+test 19 rho share,chi,shift,cov,GM LLA,rmap,gate,ratio,arith LLA,gate [0.9474 0.186  0.9386 0.8982 0.3691 0.2828 0.2143 0.5806 0.7708 0.3118]
+alltest 21 rho share,chi,shift,cov,GM LLA,rmap,gate,ratio,arith LLA,gate [0.7818 0.1909 0.9286 0.5961 0.4031 0.3674 0.2843 0.7052 0.7899 1.5015]
+strict test 13 rho share,chi,shift,cov,GM LLA,rmap,gate,ratio,arith LLA,gate [0.8956 0.2912 0.8956 0.8242 0.2777 0.365  0.2424 0.873  0.7102 2.1857]
+strict test clean 12 rho share,chi,shift,cov,GM LLA,rmap,gate,ratio,arith LLA,gate [0.9371 0.1399 0.9231 0.8811 0.2451 0.2567 0.1648 0.6724 0.6657 0.2921]
+no Burg 18 rho share,chi,shift,cov,GM LLA,rmap,gate,ratio,arith LLA,gate [0.9484 0.1579 0.9319 0.9071 0.3713 0.2763 0.2061 0.555  0.7952 0.3052]
+no P1/Helm 8 rho share,chi,shift,cov,GM LLA,rmap,gate,ratio,arith LLA,gate [ 0.1429  0.2857  0.7857 -0.3571  0.3612  0.5732  0.4995  1.3831  0.4833
+  3.4126]
+strict [ 0  1  5  6  7 11 12 14 15 16 17 20 21 22 28 29 31]
+Heat|final [np.float64(0.05805905148138412), np.float64(1.2444833590593154), np.float64(24.909156034233234), np.float64(24.909156034233234), np.float64(1.2051577689190067), np.float64(1.086852861993048), np.float64(1.0098678139765225), np.float64(2420.240917993996), np.float64(7.0), 0]
+Heat|none [np.float64(0.00022217285032312276), np.float64(0.6980884875176502), np.float64(0.7821229417354125), np.float64(0.6980884875176502), np.float64(1.3321436593991374e-30), np.float64(0.011229063802186962), np.float64(1.0114752185408538), np.float64(658.9050268320467), np.float64(3.0), 0]
+Burg [np.float64(0.14158728662923983), np.float64(0.33039215830739127), np.float64(0.43152028605295306), np.float64(0.43152028605295306), np.float64(0.021966218823115845), np.float64(0.3224043448312796), np.float64(1.3228904959595065), np.float64(10.819535829172223), np.float64(10.0), 15]
+B 4 0.331
+C 5 0.535
+D 4 0.552
+E 1 0.834
+F 1 0.903
+G 1 2.113
+H 2 0.567
+I 1 1.306
+omega rho [0.854 0.971 0.936] max 0.9173241554568397 min normal 0.0008523277569313732 max collapsed 0.058059200569244414
+diff [('Helm|q=0.5', 0.0004), ('P1W8|s=inf', 0.0095), ('P1W32|s=inf', -0.0109), ('P1sp0.1|s=inf', 0.0032), ('P1sp0.4|s=inf', -0.0145), ('P2|s=0.02', 0.002), ('P2|s=inf', -0.0022), ('P2c|s=0.02', 0.0026), ('React|s=inf', -0.0201)]
+sd rho [0.722 0.835 0.777] max 0.12626357633445343 min normal 0.004127483948785551 max collapsed 0.004685840821522151
+contraction rho [0.72  0.763 0.875] max 0.04717150702045874 min normal 9.555574725068119e-06 max collapsed 0.00022997185041413723
+effdim rho [-0.755 -0.747 -0.843] max 34.29057984362008 min normal 5.099971514526883 max collapsed 2.7697727886653025
+rank5 rho [-0.145 -0.086 -0.395] max 1.0204081632653061 min normal 0.875 max collapsed 0.625
+rank6 rho [ 0.052  0.126 -0.265] max 1.0377358490566038 min normal 0.847457627118644 max collapsed 0.5
+rank7 rho [-0.111 -0.056 -0.475] max 1.0169491525423728 min normal 0.7489878542510122 max collapsed 0.4901960784313726
+errJ rho [0.012 0.139 0.285] max 4.791802759705933e-10 min normal 1.835517157506789e-11 max collapsed 2.1255594427440953e-11
+errG rho [-0.316 -0.291 -0.346] max 1.4724196331321602e-07 min normal 2.7200689066346028e-12 max collapsed 1.4778198114487195e-10
+errK rho [-0.348 -0.353 -0.725] max 1.5864435151791672e-10 min normal 1.355428661075348e-14 max collapsed 2.0546918219062527e-12
+errK2 rho [-0.674 -0.727 -0.843] max 2.1505571407481253e-08 min normal 4.0518390928196656e-14 max collapsed 6.957908917756651e-10
+divergences [('P1|s=0.005', 9), ('P1|s=0.02', 2), ('P1|s=0.05', 0), ('P1|s=0.1', 0), ('P1|s=0.2', 0), ('P1|s=0.5', 0), ('P1|s=inf', 0), ('Helm|q=0.5', 50), ('Helm|q=0.9', 0), ('Helm|q=0.98', 11), ('Helm|q=1.0', 27), ('P1W8|s=0.005', 7), ('P1W8|s=0.1', 4), ('P1W8|s=inf', 34), ('P1W32|s=0.005', 0), ('P1W32|s=0.1', 0), ('P1W32|s=inf', 0), ('P1sp0.1|s=0.005', 0), ('P1sp0.1|s=0.1', 2049), ('P1sp0.1|s=inf', 0), ('P1sp0.4|s=0.005', 12), ('P1sp0.4|s=0.1', 9), ('P1sp0.4|s=inf', 2), ('P2|s=0.02', 524), ('P2|s=0.2', 6), ('P2|s=inf', 3), ('P2c|s=0.02', 609), ('P2c|s=inf', 1), ('Heat|ic', 1), ('Heat|final', 7), ('Heat|none', 3), ('React|s=0.01', 17), ('React|s=inf', 4), ('Burg', 10)]
+div 1308.0 18 27 zero div rho 0.9833333333333333
+div 1298.0 16 25 zero div rho 0.9833333333333333
+div 120.0 11 17 zero div rho 1.0
+div 1287.0 14 19 zero div rho 0.9999999999999999
+div 1297.0 16 21 zero div rho 0.9999999999999999
+chain total post 412000
+reported family equal 0.7633400015227351 family bootstrap [0.53536381 1.13024614]
+wins vs LLA 10 losses 3 vs rMAP 4 3
+split decisions [('P2c|s=0.02', [0.043334121319727074, 0.05810097657504848, 0.05942078042658056])]
+random 13 [0.23594683 0.30841655 0.39582427] 0.002506265664160401
+incl failures family equal 0.8125700581336084 family bootstrap [0.53642034 1.34933637]
+wins vs LLA 10 losses 4 vs rMAP 5 3
+split decisions [('P2c|s=0.02', [0.043334121319727074, 0.05810097657504848, 0.05942078042658056])]
+random 14 [0.28538505 0.37991381 0.49551815] 0.023348813209494324
+[(4.939661071957585, 24.41352147368418), (5.240010498089091, 24.453083850005434), (4.635694998144576, 24.832908568622585)]
+zero div [ 2  3  5  6  8 14 15 16 17]
+reported 57 38 [0.28698424 0.34189418 0.39907272] 0.0
+incl failures 63 41 [0.35686292 0.42744767 0.49653525] 2e-05
+mean share by case near threshold [('P2|s=0.02', np.float64(0.053895419907043246)), ('P2c|s=0.02', np.float64(0.053618626107118705)), ('Heat|ic', np.float64(0.05565973370992342)), ('Heat|final', np.float64(0.05805905148138412))]

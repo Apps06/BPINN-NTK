@@ -1,0 +1,2 @@
+cases 590 multimodal 202 violations 0 max ratio 0.9678998266957676 median 0.35454182663238093
+cases 293 multimodal 95 joint max 0.9622307117591148 | directional n 1465 max 0.9789323181928702 sd part max 0.4860366011326829 | D bound n 239 max ratio 0.6041024840206245

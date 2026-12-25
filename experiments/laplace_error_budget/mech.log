@@ -1,0 +1,10 @@
+poisson1 {'exact': 0.992, 'block': 0.985, 'tnt': 0.983, 'diag': 0.423, 'lastlayer': 0.024}
+poisson3 {'exact': 0.988, 'block': 0.98, 'tnt': 0.975, 'diag': 0.767, 'lastlayer': 0.023}
+advdiff {'exact': 0.994, 'block': 0.988, 'tnt': 0.987, 'diag': 0.154, 'lastlayer': 0.026}
+react {'exact': 0.994, 'block': 0.989, 'tnt': 0.988, 'diag': 0.34, 'lastlayer': 0.026}
+burgers {'exact': 0.994, 'block': 0.989, 'tnt': 0.988, 'diag': 0.189, 'lastlayer': 0.026}
+poisson2d {'exact': 0.97, 'block': 0.949, 'tnt': 0.926, 'diag': 0.114, 'lastlayer': 0.02}
+react2d {'exact': 0.975, 'block': 0.956, 'tnt': 0.939, 'diag': 0.325, 'lastlayer': 0.02}
+regress1 {'exact': 0.996, 'block': 0.991, 'tnt': 0.99, 'diag': 0.888, 'lastlayer': 0.026}
+regress3 {'exact': 0.999, 'block': 0.999, 'tnt': 0.999, 'diag': 0.999, 'lastlayer': 0.028}
+regress2d {'exact': 0.988, 'block': 0.976, 'tnt': 0.975, 'diag': 0.133, 'lastlayer': 0.024}

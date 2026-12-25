@@ -1,0 +1,3 @@
+# Keep these files byte-identical on every platform: FROZEN.sha256 depends on it.
+experiments/prior_share/prospective/** -text
+*.pkl binary

@@ -1,0 +1,31 @@
+Darcy|full       om 0.0019 flag False R 1.000 ess  6290 div0.0000 floor0.06 | LLA  0.03 rMAP  0.08 gate  0.03 Eucl   68.8 sdr 1.00 PRIMARY
+Darcy|loose      om 0.0030 flag False R 1.000 ess  5700 div0.0000 floor0.02 | LLA  0.05 rMAP  0.08 gate  0.05 Eucl   47.7 sdr 1.00 PRIMARY
+Darcy|free       om 0.0030 flag False R 1.000 ess  6721 div0.0000 floor0.04 | LLA  0.07 rMAP  0.07 gate  0.07 Eucl   47.4 sdr 0.99 PRIMARY
+Darcy|noisy      om 0.0017 flag False R 1.001 ess  6576 div0.0000 floor0.02 | LLA  0.01 rMAP  0.09 gate  0.01 Eucl   68.3 sdr 1.01 PRIMARY
+AdvDiff|full     om 0.0051 flag False R 1.002 ess  6672 div0.0000 floor0.02 | LLA  0.20 rMAP  0.49 gate  0.20 Eucl   61.3 sdr 0.99 PRIMARY
+AdvDiff|no_out   om 0.0085 flag False R 1.000 ess  6239 div0.0000 floor0.05 | LLA  0.16 rMAP  0.18 gate  0.16 Eucl   41.5 sdr 1.00 PRIMARY
+AdvDiff|no_in    om 0.0430 flag False R 1.001 ess  6002 div0.0000 floor0.03 | LLA  0.47 rMAP  0.22 gate  0.47 Eucl   37.3 sdr 0.97 PRIMARY
+AdvDiff|noisy    om 0.0047 flag False R 1.001 ess  6437 div0.0000 floor0.04 | LLA  0.10 rMAP  0.43 gate  0.10 Eucl   58.3 sdr 0.99 PRIMARY
+AllenCahn|full   om 0.0005 flag True  R 1.002 ess  5255 div0.0000 floor0.04 | LLA  0.62 rMAP  4.22 gate  0.62 Eucl   32.2 sdr 0.76 PRIMARY
+AllenCahn|free   om 0.0006 flag True  R 1.894 ess     6 div0.0000 floor1.35 | LLA  1.18 rMAP  1.10 gate  1.18 Eucl    0.8 sdr 0.01 unusable
+Screened|full    om 0.0000 flag True  R 1.001 ess  6304 div0.0000 floor0.04 | LLA  1.41 rMAP  1.67 gate  1.41 Eucl  405.9 sdr 0.48 PRIMARY
+Screened|free    om 0.1116 flag False R 1.000 ess  5848 div0.0000 floor0.03 | LLA  0.83 rMAP  2.47 gate  2.47 Eucl  388.9 sdr 0.62 PRIMARY
+Gap|0.2          om 0.0042 flag False R 1.001 ess  5702 div0.0000 floor0.05 | LLA  0.10 rMAP  0.29 gate  0.10 Eucl   61.4 sdr 1.00 PRIMARY
+Gap|0.4          om 0.0153 flag False R 1.003 ess  5519 div0.0000 floor0.07 | LLA  0.14 rMAP  0.19 gate  0.14 Eucl   58.5 sdr 0.99 PRIMARY
+Gap|0.7          om 0.0918 flag False R 1.044 ess    63 div0.0000 floor0.03 | LLA  0.56 rMAP  0.45 gate  0.45 Eucl   44.7 sdr 0.94 unusable
+AdvDiff2|full    om 0.0658 flag False R 1.214 ess    13 div0.0000 floor0.37 | LLA  0.56 rMAP  0.51 gate  0.51 Eucl  103.2 sdr 0.94 unusable
+AdvDiff2|no_out  om 0.2271 flag False R 1.382 ess     9 div0.0000 floor0.64 | LLA  1.02 rMAP  0.87 gate  0.87 Eucl   46.8 sdr 0.62 unusable
+Darcy2|full      om 0.0588 flag False R 1.119 ess    22 div0.0000 floor0.28 | LLA  0.36 rMAP  0.32 gate  0.32 Eucl  115.3 sdr 0.96 unusable
+Darcy2|free      om 0.2075 flag False R 1.127 ess    21 div0.0000 floor1.01 | LLA  0.38 rMAP  0.55 gate  0.55 Eucl   53.4 sdr 0.76 unusable
+Wave|full        om 0.0651 flag False R 1.517 ess     7 div0.0000 floor0.08 | LLA  0.70 rMAP  0.45 gate  0.45 Eucl   70.3 sdr 0.83 unusable
+Wave|no_vel      om 0.3343 flag True  R 1.016 ess   272 div0.0000 floor0.03 | LLA  0.58 rMAP  0.39 gate  0.39 Eucl   11.5 sdr 1.28 secondary
+Wave|none        om 0.0002 flag True  R 1.016 ess   251 div0.0000 floor0.08 | LLA  0.77 rMAP  1.19 gate  0.77 Eucl   53.7 sdr 0.50 secondary
+P2|s=0.02        om 0.0559 flag None  R 1.119 ess    22 div0.0000 floor0.29 | LLA  0.45 rMAP  0.38 gate  0.39 Eucl  110.1 sdr 0.95 unusable
+P2c|s=0.02       om 0.0562 flag None  R 1.101 ess    26 div0.0000 floor0.31 | LLA  0.35 rMAP  0.34 gate  0.34 Eucl  119.1 sdr 0.97 unusable
+primary unflagged n 11 share 0.964 [0.72 1.  ] sd 0.391 contraction -0.064 -effdim 0.464 resid -0.136 | GM LLA 0.109 rMAP 0.212 gate 0.121 | arith 0.20 0.42 0.35
+primary incl flagged n 13 share 0.247 [-0.47  0.99] sd 0.0 contraction -0.132 -effdim 0.659 resid 0.291 | GM LLA 0.152 rMAP 0.312 gate 0.165 | arith 0.32 0.81 0.45
+secondary unflagged n 11 share 0.964 [0.72 1.  ] sd 0.391 contraction -0.064 -effdim 0.464 resid -0.136 | GM LLA 0.109 rMAP 0.212 gate 0.121 | arith 0.20 0.42 0.35
+secondary incl flagged n 15 share 0.086 [-0.58  0.94] sd -0.004 contraction 0.036 -effdim 0.561 resid 0.064 | GM LLA 0.185 rMAP 0.347 gate 0.194 | arith 0.37 0.80 0.47
+all unflagged n 17 share 0.941 [0.76 1.  ] sd 0.569 contraction -0.439 -effdim -0.132 resid 0.199 | GM LLA 0.194 rMAP 0.287 gate 0.199 | arith 0.34 0.45 0.41
+all incl flagged n 22 share 0.153 [-0.38  0.74] sd 0.135 contraction -0.098 -effdim 0.27 resid 0.295 | GM LLA 0.272 rMAP 0.404 gate 0.272 | arith 0.47 0.74 0.51
+H4 violations []
